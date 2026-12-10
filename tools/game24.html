@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="game24">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>算 24 点 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+
+    .cards-stage {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+
+    @media (max-width: 560px) {
+      .cards-stage { gap: 8px; }
+    }
+
+    .poke-card {
+      position: relative;
+      aspect-ratio: 3 / 4;
+      max-height: 168px;
+      width: 100%;
+      border-radius: 16px;
+      border: 2px solid var(--border-strong);
+      background: var(--bg-elevated);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+      user-select: none;
+    }
+
+    .poke-card:hover:not(.used) {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+    }
+
+    .poke-card.used {
+      opacity: 0.36;
+      transform: scale(0.96);
+      border-style: dashed;
+      cursor: not-allowed;
+    }
+
+    .poke-corner {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .poke-suit-red { color: #dc2626; }
+    .poke-suit-blk { color: var(--text); }
+
+    .poke-num {
+      font-family: var(--font-mono);
+      font-size: clamp(32px, 5vw, 44px);
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .poke-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .expr-box {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      margin-bottom: 12px;
+    }
+
+    .expr-box input {
+      font-size: 19px;
+      font-weight: 600;
+      padding: 11px 14px;
+      letter-spacing: 0.04em;
+    }
+
+    .op-pad {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .op-btn {
+      min-width: 46px;
+      height: 40px;
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .feedback-bar {
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      display: none;
+      margin-top: 12px;
+    }
+    .feedback-bar.ok   { display: block; background: var(--green-soft); color: var(--green); }
+    .feedback-bar.err  { display: block; background: var(--red-soft);   color: var(--red); }
+    .feedback-bar.info { display: block; background: var(--blue-soft);  color: var(--blue); }
+
+    .sol-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .sol-pill {
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🃏 算 24 点</h1>
+        <p>写作间隙 2 分钟脑力充电。每题保底有解，支持点击牌面或键盘直接输入算式；附带任意 4 数精确求解器。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="play">闯关模式</button>
+      <button type="button" class="tab-btn" data-tab="solver">任意 4 数求解器</button>
+    </div>
+
+    <!-- 模式 1：闯关模式 -->
+    <section class="mode-panel active" id="panel-play">
+      <div class="grid-3" style="margin-bottom:18px;">
+        <div class="stat-box">
+          <span class="stat-label">当前连胜</span>
+          <span class="stat-value" id="stat-streak">0</span>
+        </div>
+        <div class="stat-box highlight">
+          <span class="stat-label">历史最高连胜</span>
+          <span class="stat-value" id="stat-best">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">本题用时</span>
+          <span class="stat-value" id="stat-timer">00:00</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>用加减乘除和括号，把下面 4 张牌各用一次算出 24</span>
+          <div class="btn-row">
+            <select class="select" id="diff-select" style="padding:5px 10px;font-size:13px;">
+              <option value="normal">常规题库 (1~13)</option>
+              <option value="classic">经典烧脑题（含分数巧算）</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-next">换一题</button>
+          </div>
+        </div>
+
+        <div class="cards-stage" id="cards-stage"></div>
+
+        <div class="expr-box">
+          <input type="text" class="input mono" id="expr-input" placeholder="点击上方牌面和运算符，或直接键盘输入如 (8-2)*4*1" autocomplete="off">
+          <button type="button" class="btn btn-primary" id="btn-submit">验证 (=24)</button>
+        </div>
+
+        <div class="op-pad">
+          <button type="button" class="btn op-btn" data-op="+">+</button>
+          <button type="button" class="btn op-btn" data-op="-">-</button>
+          <button type="button" class="btn op-btn" data-op="*">×</button>
+          <button type="button" class="btn op-btn" data-op="/">÷</button>
+          <button type="button" class="btn op-btn" data-op="(">(</button>
+          <button type="button" class="btn op-btn" data-op=")">)</button>
+          <button type="button" class="btn" id="btn-back">⌫ 退格</button>
+          <button type="button" class="btn" id="btn-reset">清空重来</button>
+          <button type="button" class="btn btn-soft" id="btn-hint" style="margin-left:auto;">💡 提示一下</button>
+          <button type="button" class="btn" id="btn-show-sol">看答案</button>
+        </div>
+
+        <div class="feedback-bar" id="feedback"></div>
+        <div class="sol-list" id="sol-list"></div>
+      </div>
+    </section>
+
+    <!-- 模式 2：自定义求解器 -->
+    <section class="mode-panel" id="panel-solver">
+      <div class="card">
+        <div class="card-title"><span>输入任意 4 个正整数（1~99），精确查找所有 24 点解法</span></div>
+        <div class="grid-4" style="margin-bottom:14px;">
+          <input type="number" class="input mono" id="s-n1" value="3" min="1" max="99">
+          <input type="number" class="input mono" id="s-n2" value="3" min="1" max="99">
+          <input type="number" class="input mono" id="s-n3" value="8" min="1" max="99">
+          <input type="number" class="input mono" id="s-n4" value="8" min="1" max="99">
+        </div>
+        <div class="btn-row" style="margin-bottom:14px;">
+          <button type="button" class="btn btn-primary" id="btn-solve-custom">立即求解</button>
+          <button type="button" class="chip custom-ex" data-nums="3,3,8,8">3, 3, 8, 8</button>
+          <button type="button" class="chip custom-ex" data-nums="1,5,5,5">1, 5, 5, 5</button>
+          <button type="button" class="chip custom-ex" data-nums="1,3,4,6">1, 3, 4, 6</button>
+          <button type="button" class="chip custom-ex" data-nums="3,3,7,7">3, 3, 7, 7</button>
+          <button type="button" class="chip custom-ex" data-nums="4,4,10,10">4, 4, 10, 10</button>
+        </div>
+        <div id="custom-summary" style="font-size:14px;font-weight:600;margin-bottom:8px;"></div>
+        <div class="sol-list" id="custom-sols"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      // ---- 精确分数运算，彻底杜绝浮点误差 ----
+      function gcd(a, b) {
+        a = Math.abs(a); b = Math.abs(b);
+        while (b) { const t = a % b; a = b; b = t; }
+        return a || 1;
+      }
+      function frac(n, d = 1) {
+        if (d === 0) return null;
+        if (d < 0) { n = -n; d = -d; }
+        const g = gcd(n, d);
+        return { n: n / g, d: d / g };
+      }
+      function addF(a, b) { return frac(a.n * b.d + b.n * a.d, a.d * b.d); }
+      function subF(a, b) { return frac(a.n * b.d - b.n * a.d, a.d * b.d); }
+      function mulF(a, b) { return frac(a.n * b.n, a.d * b.d); }
+      function divF(a, b) { return b.n === 0 ? null : frac(a.n * b.d, a.d * b.n); }
+
+      function solve24(nums) {
+        const solutions = new Set();
+        const items = nums.map(x => ({ val: frac(x, 1), expr: String(x), prec: 3 }));
+
+        function wrap(item, minPrec, isRight, op) {
+          if (item.prec < minPrec) return `(${item.expr})`;
+          if (isRight && item.prec === minPrec && (op === '-' || op === '/')) return `(${item.expr})`;
+          return item.expr;
+        }
+
+        function dfs(arr) {
+          if (arr.length === 1) {
+            if (arr[0].val.d === 1 && arr[0].val.n === 24) {
+              solutions.add(arr[0].expr);
+            }
+            return;
+          }
+          for (let i = 0; i < arr.length; i++) {
+            for (let j = i + 1; j < arr.length; j++) {
+              const a = arr[i], b = arr[j];
+              const rest = arr.filter((_, idx) => idx !== i && idx !== j);
+              const candidates = [
+                { val: addF(a.val, b.val), expr: `${wrap(a, 1, false, '+')} + ${wrap(b, 1, true, '+')}`, prec: 1 },
+                { val: mulF(a.val, b.val), expr: `${wrap(a, 2, false, '*')} × ${wrap(b, 2, true, '*')}`, prec: 2 },
+                { val: subF(a.val, b.val), expr: `${wrap(a, 1, false, '-')} - ${wrap(b, 1, true, '-')}`, prec: 1 },
+                { val: subF(b.val, a.val), expr: `${wrap(b, 1, false, '-')} - ${wrap(a, 1, true, '-')}`, prec: 1 }
+              ];
+              const d1 = divF(a.val, b.val);
+              if (d1) candidates.push({ val: d1, expr: `${wrap(a, 2, false, '/')} ÷ ${wrap(b, 2, true, '/')}`, prec: 2 });
+              const d2 = divF(b.val, a.val);
+              if (d2) candidates.push({ val: d2, expr: `${wrap(b, 2, false, '/')} ÷ ${wrap(a, 2, true, '/')}`, prec: 2 });
+
+              for (const c of candidates) {
+                if (!c.val) continue;
+                dfs([...rest, c]);
+                if (solutions.size >= 24) return;
+              }
+            }
+          }
+        }
+        dfs(items);
+        return [...solutions];
+      }
+
+      // 安全算术求值器（仅允许数字、+-*/()）
+      function evalUserExpr(raw) {
+        const s = raw.replace(/×/g, '*').replace(/÷/g, '/').replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, '');
+        if (!s) throw new Error('请先输入算式');
+        if (/[^0-9+\-*/()]/.test(s)) throw new Error('算式只能包含数字、+ - × ÷ 和括号');
+
+        // 提取用户用到的数字
+        const usedNums = (s.match(/\d+/g) || []).map(Number);
+
+        // 递归下降解析（精确分数）
+        let i = 0;
+        function parseExpr() {
+          let left = parseTerm();
+          while (i < s.length && (s[i] === '+' || s[i] === '-')) {
+            const op = s[i++];
+            const right = parseTerm();
+            left = op === '+' ? addF(left, right) : subF(left, right);
+          }
+          return left;
+        }
+        function parseTerm() {
+          let left = parseFactor();
+          while (i < s.length && (s[i] === '*' || s[i] === '/')) {
+            const op = s[i++];
+            const right = parseFactor();
+            left = op === '*' ? mulF(left, right) : divF(left, right);
+            if (!left) throw new Error('算式中存在除以 0');
+          }
+          return left;
+        }
+        function parseFactor() {
+          if (s[i] === '(') {
+            i++;
+            const val = parseExpr();
+            if (s[i] !== ')') throw new Error('括号不匹配');
+            i++;
+            return val;
+          }
+          const m = s.slice(i).match(/^\d+/);
+          if (!m) throw new Error('算式语法不完整');
+          i += m[0].length;
+          return frac(parseInt(m[0], 10), 1);
+        }
+
+        const value = parseExpr();
+        if (i !== s.length) throw new Error('算式语法有误');
+        return { value, usedNums };
+      }
+
+      // ---- Tab 切换 ----
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // ---- 闯关模式 ----
+      const CLASSIC_HARD = [
+        [3, 3, 8, 8], [1, 5, 5, 5], [1, 3, 4, 6], [3, 3, 7, 7],
+        [4, 4, 10, 10], [1, 4, 5, 6], [2, 2, 11, 11], [2, 5, 5, 10],
+        [2, 7, 7, 10], [3, 8, 8, 10], [5, 5, 7, 11], [6, 9, 9, 10]
+      ];
+      const SUITS = ['♠', '♥', '♣', '♦'];
+      const RANK_MAP = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+      const BEST_KEY = 'pharmadesk_24_best';
+
+      let curNums = [];
+      let curSols = [];
+      let streak = 0;
+      let best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      let solvedCurrent = false;
+      let startTime = Date.now();
+      let timerId = null;
+
+      const stageEl = document.getElementById('cards-stage');
+      const exprInput = document.getElementById('expr-input');
+      const fbEl = document.getElementById('feedback');
+      const solListEl = document.getElementById('sol-list');
+      document.getElementById('stat-best').textContent = best;
+
+      function updateTimer() {
+        const sec = Math.floor((Date.now() - startTime) / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(sec % 60).padStart(2, '0');
+        document.getElementById('stat-timer').textContent = `${mm}:${ss}`;
+      }
+
+      function syncCardUsedState() {
+        const typed = (exprInput.value.match(/\d+/g) || []).map(Number);
+        const pool = typed.slice();
+        stageEl.querySelectorAll('.poke-card').forEach(card => {
+          const val = Number(card.dataset.num);
+          const idx = pool.indexOf(val);
+          if (idx !== -1) {
+            pool.splice(idx, 1);
+            card.classList.add('used');
+          } else {
+            card.classList.remove('used');
+          }
+        });
+      }
+
+      function dealHand() {
+        const diff = document.getElementById('diff-select').value;
+        let nums = null, sols = [];
+        if (diff === 'classic') {
+          nums = CLASSIC_HARD[Math.floor(Math.random() * CLASSIC_HARD.length)].slice();
+          sols = solve24(nums);
+        } else {
+          for (let tries = 0; tries < 200; tries++) {
+            const cand = [0, 0, 0, 0].map(() => 1 + Math.floor(Math.random() * 13));
+            const s = solve24(cand);
+            if (s.length > 0) { nums = cand; sols = s; break; }
+          }
+        }
+        curNums = nums;
+        curSols = sols;
+        solvedCurrent = false;
+        exprInput.value = '';
+        fbEl.className = 'feedback-bar';
+        fbEl.textContent = '';
+        solListEl.innerHTML = '';
+
+        stageEl.innerHTML = curNums.map((n, idx) => {
+          const suit = SUITS[idx % 4];
+          const isRed = suit === '♥' || suit === '♦';
+          const label = RANK_MAP[n] ? `${RANK_MAP[n]} (${n})` : String(n);
+          return `
+            <button type="button" class="poke-card" data-num="${n}" data-idx="${idx}">
+              <span class="poke-corner ${isRed ? 'poke-suit-red' : 'poke-suit-blk'}">${suit} ${RANK_MAP[n] || n}</span>
+              <span class="poke-num ${isRed ? 'poke-suit-red' : 'poke-suit-blk'}">${n}</span>
+              <span class="poke-sub">${RANK_MAP[n] ? '扑克 ' + label : '点击填入'}</span>
+            </button>
+          `;
+        }).join('');
+
+        stageEl.querySelectorAll('.poke-card').forEach(card => {
+          card.addEventListener('click', () => {
+            if (card.classList.contains('used')) return;
+            exprInput.value += card.dataset.num;
+            syncCardUsedState();
+            exprInput.focus();
+          });
+        });
+
+        startTime = Date.now();
+        clearInterval(timerId);
+        updateTimer();
+        timerId = setInterval(updateTimer, 500);
+      }
+
+      function showFeedback(type, msg) {
+        fbEl.className = 'feedback-bar ' + type;
+        fbEl.textContent = msg;
+      }
+
+      function checkAnswer() {
+        try {
+          const { value, usedNums } = evalUserExpr(exprInput.value);
+          const sortedUsed = usedNums.slice().sort((a, b) => a - b);
+          const sortedCur = curNums.slice().sort((a, b) => a - b);
+          if (sortedUsed.length !== 4 || sortedUsed.some((v, idx) => v !== sortedCur[idx])) {
+            showFeedback('err', `必须把给定的 4 个数字 [${curNums.join(', ')}] 各使用恰好一次（你当前用了 [${usedNums.join(', ')}]）`);
+            return;
+          }
+          if (value.d === 1 && value.n === 24) {
+            if (!solvedCurrent) {
+              solvedCurrent = true;
+              streak++;
+              document.getElementById('stat-streak').textContent = streak;
+              if (streak > best) {
+                best = streak;
+                localStorage.setItem(BEST_KEY, String(best));
+                document.getElementById('stat-best').textContent = best;
+              }
+              clearInterval(timerId);
+            }
+            showFeedback('ok', `🎉 漂亮！${exprInput.value} = 24！按「换一题」继续下一局。`);
+          } else {
+            const dec = value.d === 1 ? String(value.n) : `${value.n}/${value.d} (≈ ${(value.n / value.d).toFixed(2)})`;
+            showFeedback('err', `当前算式结果等于 ${dec}，还不等于 24，再试试看！`);
+          }
+        } catch (err) {
+          showFeedback('err', err.message);
+        }
+      }
+
+      exprInput.addEventListener('input', syncCardUsedState);
+      exprInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') checkAnswer();
+      });
+      document.getElementById('btn-submit').addEventListener('click', checkAnswer);
+      document.getElementById('btn-next').addEventListener('click', dealHand);
+      document.getElementById('diff-select').addEventListener('change', dealHand);
+
+      document.querySelectorAll('.op-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          exprInput.value += btn.dataset.op;
+          exprInput.focus();
+        });
+      });
+
+      document.getElementById('btn-back').addEventListener('click', () => {
+        exprInput.value = exprInput.value.slice(0, -1);
+        syncCardUsedState();
+        exprInput.focus();
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        exprInput.value = '';
+        syncCardUsedState();
+        fbEl.className = 'feedback-bar';
+        exprInput.focus();
+      });
+
+      document.getElementById('btn-hint').addEventListener('click', () => {
+        if (!curSols.length) return;
+        const s = curSols[0];
+        const masked = s.slice(0, Math.ceil(s.length * 0.45)) + ' ...';
+        showFeedback('info', `💡 提示：试试这个开头思路 → ${masked}（本题至少有 ${curSols.length} 种写法）`);
+      });
+
+      document.getElementById('btn-show-sol').addEventListener('click', () => {
+        if (!solvedCurrent) {
+          streak = 0;
+          document.getElementById('stat-streak').textContent = '0';
+          clearInterval(timerId);
+        }
+        showFeedback('info', `本题共找到 ${curSols.length} 个解法：`);
+        solListEl.innerHTML = curSols.slice(0, 12).map(s => `<span class="sol-pill">${s} = 24</span>`).join('');
+      });
+
+      // ---- 自定义 4 数求解器 ----
+      function runCustomSolver() {
+        const nums = ['s-n1', 's-n2', 's-n3', 's-n4'].map(id => parseInt(document.getElementById(id).value, 10));
+        const sumEl = document.getElementById('custom-summary');
+        const listEl = document.getElementById('custom-sols');
+        if (nums.some(n => !(n > 0))) {
+          sumEl.textContent = '请输入 4 个正整数。';
+          listEl.innerHTML = '';
+          return;
+        }
+        const sols = solve24(nums);
+        if (!sols.length) {
+          sumEl.textContent = `[${nums.join(', ')}] 经穷举验证：无 24 点解法。`;
+          listEl.innerHTML = '';
+        } else {
+          sumEl.textContent = `[${nums.join(', ')}] 找到 ${sols.length} 种写法（展示前 16 个）：`;
+          listEl.innerHTML = sols.slice(0, 16).map(s => `<span class="sol-pill">${s} = 24</span>`).join('');
+        }
+      }
+
+      document.getElementById('btn-solve-custom').addEventListener('click', runCustomSolver);
+      document.querySelectorAll('.custom-ex').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const arr = btn.dataset.nums.split(',');
+          ['s-n1', 's-n2', 's-n3', 's-n4'].forEach((id, idx) => { document.getElementById(id).value = arr[idx]; });
+          runCustomSolver();
+        });
+      });
+
+      dealHand();
+      runCustomSolver();
+    })();
+  </script>
+</body>
+</html>

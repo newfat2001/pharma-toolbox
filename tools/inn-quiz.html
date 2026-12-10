@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="inn-quiz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>药名词干挑战 &amp; 速查 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+
+    .stem-stage {
+      text-align: center;
+      padding: 26px 18px 22px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--accent-soft), var(--blue-soft));
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .stem-big {
+      font-family: var(--font-mono);
+      font-size: clamp(32px, 5vw, 46px);
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+
+    .stem-cn {
+      margin-top: 6px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .option-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .option-grid { grid-template-columns: 1fr; }
+    }
+
+    .opt-card {
+      padding: 15px 16px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-elevated);
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+
+    .opt-card:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: translateY(-1px);
+    }
+
+    .opt-card.correct {
+      border-color: var(--green);
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .opt-card.wrong {
+      border-color: var(--red);
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .explain-box {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: none;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+
+    .explain-box.show { display: block; }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>💊 药名词干挑战 &amp; WHO INN 速查</h1>
+        <p>边玩边记 28 个高频 WHO 国际非专利药名词干（从 -tinib、-glutide 到 -siran、-rasib）；写文章拿不准后缀时也可直接当速查词典用。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="quiz">趣味闯关（4 选 1）</button>
+      <button type="button" class="tab-btn" data-tab="dict">WHO INN 词干速查表</button>
+    </div>
+
+    <!-- Tab 1: 猜词干闯关 -->
+    <section class="mode-panel active" id="panel-quiz">
+      <div class="grid-3" style="margin-bottom:18px;">
+        <div class="stat-box">
+          <span class="stat-label">当前连胜</span>
+          <span class="stat-value" id="q-streak">0</span>
+        </div>
+        <div class="stat-box highlight">
+          <span class="stat-label">最高连胜纪录</span>
+          <span class="stat-value" id="q-best">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">本轮正确率</span>
+          <span class="stat-value" id="q-acc">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>这个 INN 药名词干通常代表哪一类靶点 / 药物机制？</span>
+          <div class="btn-row">
+            <select class="select" id="q-mode" style="padding:5px 10px;font-size:13px;">
+              <option value="stem2mech">看词干猜机制（经典）</option>
+              <option value="drug2mech">看英文药名猜机制（进阶）</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-next-q">下一题 →</button>
+          </div>
+        </div>
+
+        <div class="stem-stage">
+          <div class="stem-big" id="q-prompt">—</div>
+          <div class="stem-cn" id="q-sub">—</div>
+        </div>
+
+        <div class="option-grid" id="q-options"></div>
+
+        <div class="explain-box" id="q-explain"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 词干速查词典 -->
+    <section class="mode-panel" id="panel-dict">
+      <div class="card">
+        <div class="card-title">
+          <span>WHO INN 常见药名词干速查（共 28 条）</span>
+          <input type="text" class="input" id="dict-search" style="max-width:280px;padding:6px 11px;" placeholder="搜索词干、中文译名、靶点或代表药...">
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>英文词干</th>
+                <th>常见中文后缀</th>
+                <th>领域</th>
+                <th>作用机制 / 靶点类别</th>
+                <th>代表明星药物</th>
+              </tr>
+            </thead>
+            <tbody id="dict-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      const STEMS = [
+        { stem: '-tinib', cn: '替尼', area: '肿瘤/免疫', mech: '小分子酪氨酸激酶抑制剂 (TKI)', drugs: '奥希替尼 (Osimertinib)、伊马替尼 (Imatinib)、泽布替尼 (Zanubrutinib)', tip: 'Tyrosine kinase inhibitor 的缩写变形，是靶向小分子最庞大的家族。' },
+        { stem: '-ciclib', cn: '西利', area: '肿瘤', mech: '细胞周期蛋白依赖性激酶抑制剂 (CDK 抑制剂)', drugs: '哌柏西利 (Palbociclib)、瑞波西利 (Ribociclib)、阿贝西利 (Abemaciclib)', tip: '源于 Cyclin-dependent kinase，HR+/HER2- 乳腺癌一线标准治疗核心。' },
+        { stem: '-parib', cn: '帕利', area: '肿瘤', mech: 'PARP 抑制剂（DNA 损伤修复合成致死）', drugs: '奥拉帕利 (Olaparib)、尼拉帕利 (Niraparib)、氟唑帕利 (Fluzoparib)', tip: '直接取自 PARP inhibitor，常用于 BRCA 突变卵巢癌、乳腺癌与前列腺癌。' },
+        { stem: '-rasib', cn: '拉西布', area: '肿瘤', mech: 'KRAS 蛋白小分子抑制剂', drugs: '索托拉西布 (Sotorasib)、阿达格拉西布 (Adagrasib)', tip: '攻克“不可成药”靶点 KRAS G12C 的标志性新词干。' },
+        { stem: '-zomib', cn: '佐米', area: '肿瘤', mech: '蛋白酶体抑制剂 (Proteasome inhibitor)', drugs: '硼替佐米 (Bortezomib)、卡非佐米 (Carfilzomib)、伊沙佐米 (Ixazomib)', tip: '多发性骨髓瘤基石药物，词干来源于 Proteasome。' },
+        { stem: '-rafenib', cn: '非尼', area: '肿瘤', mech: 'RAF 激酶抑制剂（常针对 BRAF V600E）', drugs: '维莫非尼 (Vemurafenib)、达拉非尼 (Dabrafenib)、康奈非尼 (Encorafenib)', tip: 'RAF + -enib，常与 MEK 抑制剂（-metinib）联用治疗黑色素瘤。' },
+        { stem: '-metinib', cn: '替尼（MEK）', area: '肿瘤', mech: 'MEK1/2 激酶抑制剂', drugs: '曲美替尼 (Trametinib)、考比替尼 (Cobimetinib)、比美替尼 (Binimetinib)', tip: '注意看中间的 -me-，专指 MAPK 通路中的 MEK 抑制剂。' },
+        { stem: '-deg', cn: '降解剂', area: '前沿新模态', mech: '靶向蛋白降解剂 (PROTAC / 分子胶降解剂)', drugs: 'Vepdegestrant、Bavdegalutamide（早期亦含 -deg- 中缀）', tip: 'WHO 近年确立的蛋白降解剂（Degrader）命名标识。' },
+        { stem: '-glutide', cn: '格鲁肽', area: '代谢/减重', mech: 'GLP-1 受体激动剂类多肽', drugs: '司美格鲁肽 (Semaglutide)、利拉鲁肽 (Liraglutide)、度拉糖肽 (Dulaglutide)', tip: 'Glucagon-like peptide + tide，当代全球销售额最高的代谢药物家族。' },
+        { stem: '-gliptin', cn: '格列汀', area: '代谢/降糖', mech: 'DPP-4 抑制剂（延长内源性 GLP-1 半衰期）', drugs: '西格列汀 (Sitagliptin)、利格列汀 (Linagliptin)、沙格列汀 (Saxagliptin)', tip: '同属肠促胰素通路，口服给药、低血糖风险低。' },
+        { stem: '-gliflozin', cn: '格列净', area: '代谢/心肾', mech: 'SGLT2 抑制剂（促尿糖排泄、心肾保护）', drugs: '达格列净 (Dapagliflozin)、恩格列净 (Empagliflozin)、卡格列净 (Canagliflozin)', tip: '“净”字非常形象——从尿液把多余葡萄糖“排干净”，跨界心衰与 CKD。' },
+        { stem: '-siran', cn: '司兰', area: '核酸药', mech: '小干扰 RNA（siRNA）药物', drugs: '英克司兰 (Inclisiran)、帕蒂司兰 (Patisiran)、武特司兰 (Vutrisiran)', tip: 'siRNA 字母重排而来，如半年打一针的降脂药英克司兰（靶向 PCSK9）。' },
+        { stem: '-zumab', cn: '珠单抗', area: '生物药/单抗', mech: '人源化单克隆抗体（约 90%+ 人源序列）', drugs: '帕博利珠单抗 (Pembrolizumab)、曲妥珠单抗 (Trastuzumab)、贝伐珠单抗 (Bevacizumab)', tip: '传统单抗命名中 -zu- = humanized（人源化），中文通常译作“珠单抗”。' },
+        { stem: '-umab', cn: '尤单抗 / 木单抗', area: '生物药/单抗', mech: '全人源单克隆抗体（100% 人源序列）', drugs: '阿达木单抗 (Adalimumab)、纳武利尤单抗 (Nivolumab)、度普利尤单抗 (Dupilumab)', tip: '传统单抗命名中 -u- = human（全人源）；注：2021 后 WHO 改用 -tug/-bart/-ment/-mig 新体系。' },
+        { stem: '-ximab', cn: '昔单抗', area: '生物药/单抗', mech: '人鼠嵌合单克隆抗体（可变区鼠源、恒定区人源）', drugs: '利妥昔单抗 (Rituximab)、西妥昔单抗 (Cetuximab)、英夫利昔单抗 (Infliximab)', tip: '-xi- 代表 Chimeric（嵌合），中文多译为“昔单抗”。' },
+        { stem: '-cept', cn: '西普', area: '生物药/融合蛋白', mech: '受体-Fc 融合蛋白（陷阱/诱饵受体）', drugs: '依那西普 (Etanercept)、阿柏西普 (Aflibercept)、泰它西普 (Telitacicept)', tip: '来自 Receptor（受体），通过融合受体胞外段像“海绵”一样捕获靶配体。' },
+        { stem: '-statin', cn: '他汀', area: '心血管', mech: 'HMG-CoA 还原酶抑制剂（降 LDL-C）', drugs: '阿托伐他汀 (Atorvastatin)、瑞舒伐他汀 (Rosuvastatin)、匹伐他汀 (Pitavastatin)', tip: '心血管降脂基石药物，抑制肝脏内源性胆固醇合成限速酶。' },
+        { stem: '-sartan', cn: '沙坦', area: '心血管', mech: '血管紧张素 II 受体拮抗剂 (ARB)', drugs: '缬沙坦 (Valsartan)、氯沙坦 (Losartan)、厄贝沙坦 (Irbesartan)', tip: '降压兼肾脏保护，相比普利类很少引起干咳。' },
+        { stem: '-pril', cn: '普利', area: '心血管', mech: '血管紧张素转换酶抑制剂 (ACEI)', drugs: '依那普利 (Enalapril)、雷米普利 (Ramipril)、培哚普利 (Perindopril)', tip: '抑制 RAAS 系统 ACE 酶，经典降压与心衰基石药。' },
+        { stem: '-dipine', cn: '地平', area: '心血管', mech: '二氢吡啶类钙通道阻滞剂 (CCB)', drugs: '氨氯地平 (Amlodipine)、硝苯地平 (Nifedipine)、非洛地平 (Felodipine)', tip: '扩张外周动脉平滑肌降压，词干源自 Dihydropyridine。' },
+        { stem: '-olol', cn: '洛尔', area: '心血管', mech: 'β-肾上腺素受体阻滞剂', drugs: '美托洛尔 (Metoprolol)、比索洛尔 (Bisoprolol)、普萘洛尔 (Propranolol)', tip: '减慢心率、降低心肌耗氧量，用于高血压、心绞痛与心衰。' },
+        { stem: '-xaban', cn: '沙班', area: '抗凝', mech: '直接口服凝血因子 Xa 抑制剂', drugs: '利伐沙班 (Rivaroxaban)、阿哌沙班 (Apixaban)、艾多沙班 (Edoxaban)', tip: '直接拼写了靶点：Factor Xa ban（阻断 Xa 因子）！超好记。' },
+        { stem: '-prazole', cn: '拉唑', area: '消化', mech: '质子泵抑制剂 (PPI，不可逆抑制 H⁺/K⁺-ATP 酶)', drugs: '奥美拉唑 (Omeprazole)、艾司奥美拉唑 (Esomeprazole)、雷贝拉唑 (Rabeprazole)', tip: '经典抑酸药，需要酸性环境活化并共价结合壁细胞质子泵。' },
+        { stem: '-prazan', cn: '拉生', area: '消化', mech: '钾离子竞争性酸阻滞剂 (P-CAB)', drugs: '伏诺拉生 (Vonoprazan)、替戈拉生 (Tegoprazan)、凯普拉生 (Keverprazan)', tip: '新一代快速强效抑酸药，无需酸活化、不受进餐影响。' },
+        { stem: '-lukast', cn: '鲁司特', area: '呼吸/过敏', mech: '白三烯受体拮抗剂 (LTRA)', drugs: '孟鲁司特 (Montelukast)、扎鲁司特 (Zafirlukast)', tip: 'Leukotriene antagonist 的缩写，用于哮喘与过敏性鼻炎。' },
+        { stem: '-triptan', cn: '曲普坦', area: '中枢神经', mech: '5-HT₁B/₁D 受体激动剂（偏头痛急性止痛）', drugs: '舒马普坦 (Sumatriptan)、利扎曲普坦 (Rizatriptan)、佐米曲普坦 (Zolmitriptan)', tip: '源于色胺（Tryptamine）骨架，收缩过度扩张的颅内血管缓解偏头痛。' },
+        { stem: '-setron', cn: '司琼', area: '肿瘤支持/消化', mech: '5-HT₃ 受体拮抗剂（强效止吐药）', drugs: '昂丹司琼 (Ondansetron)、帕洛诺司琼 (Palonosetron)、格拉司琼 (Granisetron)', tip: '化疗相关恶心呕吐（CINV）核心预防用药，来自 Serotonin。' },
+        { stem: '-conazole', cn: '康唑', area: '抗感染', mech: '唑类抗真菌药（抑制麦角固醇合成）', drugs: '氟康唑 (Fluconazole)、伏立康唑 (Voriconazole)、泊沙康唑 (Posaconazole)', tip: '抑制真菌 CYP51（14α-去甲基化酶），破坏真菌细胞膜完整性。' }
+      ];
+
+      // Tab 切换
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // ---- 速查词典 ----
+      const dictTbody = document.getElementById('dict-tbody');
+      const dictSearch = document.getElementById('dict-search');
+
+      function renderDict() {
+        const q = dictSearch.value.trim().toLowerCase();
+        const list = !q ? STEMS : STEMS.filter(item =>
+          [item.stem, item.cn, item.area, item.mech, item.drugs, item.tip].join(' ').toLowerCase().includes(q)
+        );
+        dictTbody.innerHTML = list.map(item => `
+          <tr>
+            <td class="mono" style="font-weight:700;color:var(--accent);">${item.stem}</td>
+            <td>${item.cn}</td>
+            <td><span class="badge badge-blue">${item.area}</span></td>
+            <td><strong>${item.mech}</strong></td>
+            <td style="font-size:13px;color:var(--text-secondary);">${item.drugs}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">未找到匹配的词干</td></tr>';
+      }
+      dictSearch.addEventListener('input', renderDict);
+      renderDict();
+
+      // ---- 猜词干闯关 ----
+      const BEST_KEY = 'pharmadesk_inn_best';
+      let streak = 0;
+      let best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      let totalAnswered = 0;
+      let totalCorrect = 0;
+      let currentQ = null;
+      let answered = false;
+
+      document.getElementById('q-best').textContent = best;
+
+      function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function extractFirstEnDrug(drugsStr) {
+        const m = drugsStr.match(/\(([A-Za-z-]+)\)/);
+        return m ? m[1] : drugsStr.split('、')[0];
+      }
+
+      function nextQuestion() {
+        answered = false;
+        const mode = document.getElementById('q-mode').value;
+        const pool = STEMS.filter(s => !currentQ || s.stem !== currentQ.stem);
+        const target = pool[Math.floor(Math.random() * pool.length)];
+        currentQ = target;
+
+        const distractors = shuffle(STEMS.filter(s => s.stem !== target.stem)).slice(0, 3);
+        const options = shuffle([target, ...distractors]);
+
+        const promptEl = document.getElementById('q-prompt');
+        const subEl = document.getElementById('q-sub');
+        const explainEl = document.getElementById('q-explain');
+        explainEl.className = 'explain-box';
+        explainEl.innerHTML = '';
+
+        if (mode === 'drug2mech') {
+          promptEl.textContent = extractFirstEnDrug(target.drugs);
+          subEl.textContent = `领域提示：${target.area} · 请根据药名词干判断其机制`;
+        } else {
+          promptEl.textContent = target.stem;
+          subEl.textContent = `常见中文译名后缀：「${target.cn}」 · ${target.area}`;
+        }
+
+        const optWrap = document.getElementById('q-options');
+        optWrap.innerHTML = options.map((opt, idx) => `
+          <button type="button" class="opt-card" data-stem="${opt.stem}">
+            <span class="mono" style="color:var(--text-muted);margin-right:6px;">${String.fromCharCode(65 + idx)}.</span>
+            ${opt.mech}
+          </button>
+        `).join('');
+
+        optWrap.querySelectorAll('.opt-card').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (answered) return;
+            answered = true;
+            totalAnswered++;
+            const isCorrect = btn.dataset.stem === target.stem;
+            if (isCorrect) {
+              totalCorrect++;
+              streak++;
+              btn.classList.add('correct');
+              if (streak > best) {
+                best = streak;
+                localStorage.setItem(BEST_KEY, String(best));
+                document.getElementById('q-best').textContent = best;
+              }
+            } else {
+              streak = 0;
+              btn.classList.add('wrong');
+              optWrap.querySelectorAll('.opt-card').forEach(b => {
+                if (b.dataset.stem === target.stem) b.classList.add('correct');
+              });
+            }
+
+            optWrap.querySelectorAll('.opt-card').forEach(b => { b.disabled = true; });
+            document.getElementById('q-streak').textContent = streak;
+            document.getElementById('q-acc').textContent = `${Math.round((totalCorrect / totalAnswered) * 100)}% (${totalCorrect}/${totalAnswered})`;
+
+            explainEl.className = 'explain-box show';
+            explainEl.innerHTML = `
+              <div style="margin-bottom:6px;font-weight:700;color:${isCorrect ? 'var(--green)' : 'var(--red)'};">
+                ${isCorrect ? '✓ 回答正确！' : '✗ 答错了，正确答案是：' + target.mech}
+              </div>
+              <div><strong>词干：</strong><span class="mono">${target.stem}</span>（中文常见「${target.cn}」）</div>
+              <div><strong>代表药物：</strong>${target.drugs}</div>
+              <div style="color:var(--text-secondary);margin-top:4px;">💡 ${target.tip}</div>
+            `;
+          });
+        });
+      }
+
+      document.getElementById('btn-next-q').addEventListener('click', nextQuestion);
+      document.getElementById('q-mode').addEventListener('change', nextQuestion);
+      nextQuestion();
+    })();
+  </script>
+</body>
+</html>

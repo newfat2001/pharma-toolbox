@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="buffer">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>实验室缓冲液 &amp; pH 配制 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .recipe-step {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      line-height: 1.75;
+    }
+    .ion-bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      margin: 10px 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🧫 实验室缓冲液 &amp; pH 配制</h1>
+        <p>内置 PBS/磷酸盐、Tris-HCl、柠檬酸、醋酸、MES、HEPES、碳酸盐 7 大常用体系，按目标 pH、浓度与体积一键算配方；附通用 Henderson-Hasselbalch 解离计算器。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="recipe">常用缓冲液配方计算</button>
+      <button type="button" class="tab-btn" data-tab="hh">通用 pH / pKₐ 解离计算器</button>
+    </div>
+
+    <!-- Tab 1: 缓冲液配方 -->
+    <section class="mode-panel active" id="panel-recipe">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>选择缓冲体系与目标参数</span></div>
+
+          <div class="field">
+            <label>缓冲液体系</label>
+            <select class="select" id="buf-sys">
+              <option value="pb">磷酸盐缓冲液 PB / PBS（pKₐ₂ = 7.21 · 推荐 pH 5.8–8.0）</option>
+              <option value="tris">Tris-HCl 缓冲液（pKₐ = 8.06 · 推荐 pH 7.0–9.0）</option>
+              <option value="hepes">HEPES 缓冲液（pKₐ = 7.55 · 推荐 pH 6.8–8.2）</option>
+              <option value="mes">MES 缓冲液（pKₐ = 6.15 · 推荐 pH 5.5–6.7）</option>
+              <option value="acetate">醋酸-醋酸钠缓冲液（pKₐ = 4.76 · 推荐 pH 3.6–5.6）</option>
+              <option value="citrate">柠檬酸-柠檬酸钠缓冲液（pKₐ₂ = 4.76 · 推荐 pH 3.0–6.2）</option>
+              <option value="carbonate">碳酸盐-碳酸氢盐 ELISA 包被液（pKₐ₂ = 10.33 · 推荐 pH 9.2–10.8）</option>
+            </select>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label>目标 pH (25°C)</label>
+              <input type="number" step="0.1" min="1" max="13" class="input mono" id="buf-ph" value="7.4">
+            </div>
+            <div class="field">
+              <label>总缓冲浓度 (mM)</label>
+              <input type="number" step="any" min="1" class="input mono" id="buf-conc" value="10">
+            </div>
+            <div class="field">
+              <label>配制总体积 (mL)</label>
+              <input type="number" step="any" min="1" class="input mono" id="buf-vol" value="1000">
+            </div>
+          </div>
+
+          <div id="buf-pbs-wrap" class="field" style="margin-top:4px;">
+            <label style="justify-content:flex-start;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="buf-pbs" checked> 同步补加生理盐成分（137 mM NaCl + 2.7 mM KCl → 标准 PBS）
+            </label>
+          </div>
+
+          <div id="buf-warn" style="color:var(--amber);font-size:13px;display:none;margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>称量配方清单</span>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-copy-buf">复制配方</button>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom:14px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>试剂组分</th>
+                  <th class="num">分子量 (g/mol)</th>
+                  <th class="num">需要量</th>
+                </tr>
+              </thead>
+              <tbody id="buf-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="recipe-step" id="buf-steps">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 通用 Henderson-Hasselbalch 解离计算 -->
+    <section class="mode-panel" id="panel-hh">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>Henderson-Hasselbalch 酸碱解离分析</span>
+            <div class="btn-row">
+              <button type="button" class="chip hh-ex" data-type="acid" data-pka="3.5" data-ph="7.4">阿司匹林 (pKₐ 3.5 @ pH 7.4)</button>
+              <button type="button" class="chip hh-ex" data-type="base" data-pka="8.5" data-ph="7.4">弱碱药物 (pKₐ 8.5 @ pH 7.4)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>分子酸碱性质</label>
+            <select class="select" id="hh-type">
+              <option value="acid" selected>弱酸 HA ⇌ H⁺ + A⁻（如羧酸、酚类）</option>
+              <option value="base">弱碱 BH⁺ ⇌ H⁺ + B（如胺类、含氮杂环）</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>解离常数 pKₐ</label>
+              <input type="number" step="0.05" class="input mono" id="hh-pka" value="4.76">
+            </div>
+            <div class="field">
+              <label>溶液 / 生理环境 pH <span class="field-hint">胃 1.5 / 肠 6.8 / 血 7.4</span></label>
+              <input type="number" step="0.05" class="input mono" id="hh-ph" value="7.40">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>离子化与中性分子比例</span></div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">离子化形态占比 (Ionized)</span>
+              <span class="stat-value" id="hh-ion">—</span>
+              <span class="stat-sub" id="hh-ion-sub">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">中性未解离占比 (Neutral)</span>
+              <span class="stat-value" id="hh-neu">—</span>
+              <span class="stat-sub">更易被动跨膜渗透</span>
+            </div>
+          </div>
+
+          <div class="ion-bar" id="hh-bar"></div>
+          <div class="stat-box" style="margin-top:10px;">
+            <span class="stat-label">共轭碱 / 共轭酸浓度比 [Base] / [Acid] = 10^(pH − pKₐ)</span>
+            <span class="stat-value" style="font-size:18px;" id="hh-ratio">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      const BUFFERS = {
+        pb: {
+          name: '磷酸盐缓冲液 (PB)', pka: 7.21, min: 5.8, max: 8.0, defPh: 7.4, defConc: 10, mode: 'twoSalt',
+          acid: { name: '磷酸二氢钠一水 (NaH₂PO₄·H₂O)', mw: 137.99 },
+          base: { name: '无水磷酸氢二钠 (Na₂HPO₄)', mw: 141.96 }
+        },
+        tris: {
+          name: 'Tris-HCl 缓冲液', pka: 8.06, min: 7.0, max: 9.0, defPh: 8.0, defConc: 50, mode: 'basePlusHCl',
+          comp: { name: 'Tris Base (三羟甲基氨基甲烷)', mw: 121.14 }
+        },
+        hepes: {
+          name: 'HEPES 缓冲液', pka: 7.55, min: 6.8, max: 8.2, defPh: 7.4, defConc: 25, mode: 'acidPlusNaOH',
+          comp: { name: 'HEPES 游离酸 (C₈H₁₈N₂O₄S)', mw: 238.30 }
+        },
+        mes: {
+          name: 'MES 缓冲液', pka: 6.15, min: 5.5, max: 6.7, defPh: 6.0, defConc: 50, mode: 'acidPlusNaOH',
+          comp: { name: 'MES 一水合物 (MES·H₂O)', mw: 213.25 }
+        },
+        acetate: {
+          name: '醋酸-醋酸钠缓冲液', pka: 4.76, min: 3.6, max: 5.6, defPh: 5.0, defConc: 100, mode: 'acidLiqPlusSalt',
+          acid: { name: '冰醋酸 (Glacial Acetic Acid, 17.4 M)', mw: 60.05, molarity: 17.4 },
+          base: { name: '三水合醋酸钠 (CH₃COONa·3H₂O)', mw: 136.08 }
+        },
+        citrate: {
+          name: '柠檬酸-柠檬酸钠缓冲液', pka: 4.76, min: 3.0, max: 6.2, defPh: 5.0, defConc: 100, mode: 'twoSalt',
+          acid: { name: '一水柠檬酸 (Citric acid·H₂O)', mw: 210.14 },
+          base: { name: '二水柠檬酸三钠 (Na₃Citrate·2H₂O)', mw: 294.10 }
+        },
+        carbonate: {
+          name: '碳酸盐-碳酸氢盐缓冲液', pka: 10.33, min: 9.2, max: 10.8, defPh: 9.6, defConc: 50, mode: 'twoSalt',
+          acid: { name: '碳酸氢钠 (NaHCO₃)', mw: 84.01 },
+          base: { name: '无水碳酸钠 (Na₂CO₃)', mw: 105.99 }
+        }
+      };
+
+      const sysEl = document.getElementById('buf-sys');
+      const phEl = document.getElementById('buf-ph');
+      const concEl = document.getElementById('buf-conc');
+      const volEl = document.getElementById('buf-vol');
+      const pbsEl = document.getElementById('buf-pbs');
+      let lastRecipeText = '';
+
+      function fmtMass(g) {
+        return g >= 1 ? `${g.toFixed(3)} g` : `${(g * 1000).toFixed(1)} mg`;
+      }
+
+      function calcBuffer() {
+        const key = sysEl.value;
+        const b = BUFFERS[key];
+        document.getElementById('buf-pbs-wrap').style.display = key === 'pb' ? 'flex' : 'none';
+
+        const pH = parseFloat(phEl.value);
+        const concM = (parseFloat(concEl.value) || 0) / 1000;
+        const volL = (parseFloat(volEl.value) || 0) / 1000;
+        const warnEl = document.getElementById('buf-warn');
+
+        if (!(concM > 0 && volL > 0 && Number.isFinite(pH))) return;
+
+        if (pH < b.min || pH > b.max) {
+          warnEl.style.display = 'block';
+          warnEl.textContent = `⚠ 目标 pH ${pH} 超出 ${b.name} 推荐有效缓冲范围 (${b.min}–${b.max})，缓冲能力将明显下降。`;
+        } else {
+          warnEl.style.display = 'none';
+        }
+
+        const ratio = Math.pow(10, pH - b.pka); // [Base]/[Acid]
+        const fracBase = ratio / (1 + ratio);
+        const fracAcid = 1 / (1 + ratio);
+        const totalMol = concM * volL;
+
+        const rows = [];
+        if (b.mode === 'twoSalt') {
+          const gAcid = totalMol * fracAcid * b.acid.mw;
+          const gBase = totalMol * fracBase * b.base.mw;
+          rows.push({ name: b.acid.name, mw: b.acid.mw.toFixed(2), amt: fmtMass(gAcid) });
+          rows.push({ name: b.base.name, mw: b.base.mw.toFixed(2), amt: fmtMass(gBase) });
+        } else if (b.mode === 'acidLiqPlusSalt') {
+          const mlAcid = (totalMol * fracAcid / b.acid.molarity) * 1000;
+          const gBase = totalMol * fracBase * b.base.mw;
+          rows.push({ name: b.acid.name, mw: b.acid.mw.toFixed(2), amt: `${mlAcid.toFixed(2)} mL` });
+          rows.push({ name: b.base.name, mw: b.base.mw.toFixed(2), amt: fmtMass(gBase) });
+        } else if (b.mode === 'basePlusHCl') {
+          const gBase = totalMol * b.comp.mw;
+          const mlHCl = totalMol * fracAcid * 1000; // 1 M HCl mL
+          rows.push({ name: b.comp.name, mw: b.comp.mw.toFixed(2), amt: fmtMass(gBase) });
+          rows.push({ name: '1 M HCl 调酸（理论估算量）', mw: '36.46', amt: `约 ${mlHCl.toFixed(1)} mL` });
+        } else if (b.mode === 'acidPlusNaOH') {
+          const gAcid = totalMol * b.comp.mw;
+          const mlNaOH = totalMol * fracBase * 1000; // 1 M NaOH mL
+          rows.push({ name: b.comp.name, mw: b.comp.mw.toFixed(2), amt: fmtMass(gAcid) });
+          rows.push({ name: '1 M NaOH 调碱（理论估算量）', mw: '40.00', amt: `约 ${mlNaOH.toFixed(1)} mL` });
+        }
+
+        if (key === 'pb' && pbsEl.checked) {
+          rows.push({ name: '氯化钠 (NaCl, 137 mM)', mw: '58.44', amt: fmtMass(0.137 * volL * 58.44) });
+          rows.push({ name: '氯化钾 (KCl, 2.7 mM)', mw: '74.55', amt: fmtMass(0.0027 * volL * 74.55) });
+        }
+
+        document.getElementById('buf-tbody').innerHTML = rows.map(r => `
+          <tr>
+            <td><strong>${r.name}</strong></td>
+            <td class="num">${r.mw}</td>
+            <td class="num" style="font-weight:700;color:var(--accent);">${r.amt}</td>
+          </tr>
+        `).join('');
+
+        const title = `${concEl.value} mM ${key === 'pb' && pbsEl.checked ? 'PBS' : b.name} (pH ${pH}, ${volEl.value} mL)`;
+        const stepStr = `配制步骤（${title}）：先加入约 ${(volL * 800).toFixed(0)} mL 超纯水溶解上述试剂，25°C 下用校准后的 pH 计复核并用稀 HCl / NaOH 微调至 pH ${pH}，最后定容至 ${volEl.value} mL 并按需 0.22 μm 滤膜除菌或高压灭菌。`;
+        document.getElementById('buf-steps').textContent = stepStr;
+        lastRecipeText = `${title}\n` + rows.map(r => `- ${r.name}: ${r.amt}`).join('\n') + `\n${stepStr}`;
+      }
+
+      sysEl.addEventListener('change', () => {
+        const b = BUFFERS[sysEl.value];
+        phEl.value = b.defPh;
+        concEl.value = b.defConc;
+        calcBuffer();
+      });
+      [phEl, concEl, volEl, pbsEl].forEach(el => {
+        el.addEventListener('input', calcBuffer);
+        el.addEventListener('change', calcBuffer);
+      });
+      document.getElementById('btn-copy-buf').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastRecipeText, '缓冲液配方已复制 ✓');
+      });
+
+      // ---- Tab 2: Henderson-Hasselbalch ----
+      function calcHH() {
+        const type = document.getElementById('hh-type').value;
+        const pka = parseFloat(document.getElementById('hh-pka').value);
+        const ph = parseFloat(document.getElementById('hh-ph').value);
+        if (!Number.isFinite(pka) || !Number.isFinite(ph)) return;
+
+        const ratio = Math.pow(10, ph - pka);
+        const fracBase = ratio / (1 + ratio);
+        const fracAcid = 1 / (1 + ratio);
+        const ionized = type === 'acid' ? fracBase : fracAcid;
+        const neutral = 1 - ionized;
+
+        document.getElementById('hh-ion').textContent = (ionized * 100).toFixed(2) + '%';
+        document.getElementById('hh-ion-sub').textContent = type === 'acid' ? '带负电阴离子 [A⁻]' : '带正电阳离子 [BH⁺]';
+        document.getElementById('hh-neu').textContent = (neutral * 100).toFixed(2) + '%';
+        document.getElementById('hh-ratio').textContent = ratio >= 1000 || ratio < 0.001 ? ratio.toExponential(2) : ratio.toFixed(3);
+        document.getElementById('hh-bar').innerHTML = `
+          <div style="width:${(ionized * 100).toFixed(1)}%;background:#0f766e;" title="离子化 ${(ionized * 100).toFixed(1)}%"></div>
+          <div style="width:${(neutral * 100).toFixed(1)}%;background:#f59e0b;" title="中性 ${(neutral * 100).toFixed(1)}%"></div>
+        `;
+      }
+
+      ['hh-type', 'hh-pka', 'hh-ph'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcHH);
+        document.getElementById(id).addEventListener('change', calcHH);
+      });
+      document.querySelectorAll('.hh-ex').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('hh-type').value = btn.dataset.type;
+          document.getElementById('hh-pka').value = btn.dataset.pka;
+          document.getElementById('hh-ph').value = btn.dataset.ph;
+          calcHH();
+        });
+      });
+
+      calcBuffer();
+      calcHH();
+    })();
+  </script>
+</body>
+</html>

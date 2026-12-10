@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="calculator">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>多模式计算器（普通 / 科学 / 二进制） — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+
+    .calc-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.85fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .calc-layout { grid-template-columns: 1fr; }
+    }
+
+    .calc-screen {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      text-align: right;
+    }
+    .calc-expr {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      color: var(--text-muted);
+      min-height: 22px;
+      word-break: break-all;
+    }
+    .calc-expr-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: var(--text-secondary);
+      outline: none;
+      margin-bottom: 4px;
+    }
+    .calc-main {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(26px, 4vw, 36px);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+      word-break: break-all;
+    }
+
+    .pad-std {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .pad-sci {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .pad-prog {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .cbtn {
+      height: 48px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.1s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .cbtn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+    .cbtn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .cbtn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .cbtn-op {
+      background: var(--accent-soft);
+      border-color: transparent;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .cbtn-op:hover:not(:disabled) {
+      background: var(--accent-ring);
+    }
+    .cbtn-fn {
+      background: var(--bg-subtle);
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+    .cbtn-eq {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 700;
+    }
+    [data-theme="dark"] .cbtn-eq { color: #052e2b; }
+    .cbtn-eq:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .cbtn-danger {
+      background: var(--red-soft);
+      border-color: transparent;
+      color: var(--red);
+    }
+
+    /* 历史记录 */
+    .hist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .hist-item {
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+    .hist-item:hover {
+      border-color: var(--accent);
+    }
+    .hist-e { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); word-break: break-all; }
+    .hist-r { font-family: var(--font-mono); font-size: 16px; font-weight: 700; color: var(--text); }
+
+    /* 二进制 / 程序员模式 */
+    .radix-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .radix-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .radix-row.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .radix-tag {
+      width: 44px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .radix-row.active .radix-tag { color: var(--accent); }
+    .radix-val {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 14.5px;
+      font-weight: 600;
+      word-break: break-all;
+      color: var(--text);
+    }
+
+    .bit-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-top: 14px;
+    }
+    .nibble {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .nibble-bits {
+      display: flex;
+      gap: 3px;
+    }
+    .bit-cell {
+      width: 24px;
+      height: 28px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bit-cell.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    [data-theme="dark"] .bit-cell.on { color: #052e2b; }
+    .nibble-idx {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🧮 多模式计算器</h1>
+        <p>一键切换普通、科学（三角/对数/指数/阶乘/括号表达式）与二进制程序员模式（四进制同步 + 位运算 + 可点击翻转位面板），支持键盘直接输入。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-mode="std">普通计算器</button>
+      <button type="button" class="tab-btn" data-mode="sci">科学计算器</button>
+      <button type="button" class="tab-btn" data-mode="prog">二进制 / 程序员</button>
+    </div>
+
+    <div class="calc-layout">
+      <!-- 左侧：计算器主体 -->
+      <div class="card">
+        <!-- ===== 模式 1：普通 ===== -->
+        <section class="mode-panel active" id="panel-std">
+          <div class="calc-screen">
+            <div class="calc-expr" id="std-expr">&nbsp;</div>
+            <div class="calc-main" id="std-display">0</div>
+          </div>
+          <div class="pad-std" id="pad-std">
+            <button type="button" class="cbtn cbtn-danger" data-act="clear">AC</button>
+            <button type="button" class="cbtn cbtn-fn" data-act="back">⌫</button>
+            <button type="button" class="cbtn cbtn-fn" data-act="pct">%</button>
+            <button type="button" class="cbtn cbtn-op" data-op="/">÷</button>
+
+            <button type="button" class="cbtn" data-num="7">7</button>
+            <button type="button" class="cbtn" data-num="8">8</button>
+            <button type="button" class="cbtn" data-num="9">9</button>
+            <button type="button" class="cbtn cbtn-op" data-op="*">×</button>
+
+            <button type="button" class="cbtn" data-num="4">4</button>
+            <button type="button" class="cbtn" data-num="5">5</button>
+            <button type="button" class="cbtn" data-num="6">6</button>
+            <button type="button" class="cbtn cbtn-op" data-op="-">−</button>
+
+            <button type="button" class="cbtn" data-num="1">1</button>
+            <button type="button" class="cbtn" data-num="2">2</button>
+            <button type="button" class="cbtn" data-num="3">3</button>
+            <button type="button" class="cbtn cbtn-op" data-op="+">+</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-act="sign">±</button>
+            <button type="button" class="cbtn" data-num="0">0</button>
+            <button type="button" class="cbtn" data-num=".">.</button>
+            <button type="button" class="cbtn cbtn-eq" data-act="eq">=</button>
+          </div>
+        </section>
+
+        <!-- ===== 模式 2：科学 ===== -->
+        <section class="mode-panel" id="panel-sci">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">
+            <div class="btn-row">
+              <button type="button" class="btn btn-soft btn-sm" id="sci-deg-btn">角度制: DEG</button>
+              <button type="button" class="btn btn-sm" id="sci-copy-btn">复制结果</button>
+            </div>
+            <span style="font-size:12px;color:var(--text-muted);">可直接键盘输入如 <code>sin(30)+log(100)</code></span>
+          </div>
+          <div class="calc-screen">
+            <input type="text" class="calc-expr-input" id="sci-input" placeholder="输入数学表达式或点击下方按键..." autocomplete="off">
+            <div class="calc-main" id="sci-display">0</div>
+          </div>
+          <div class="pad-sci" id="pad-sci">
+            <button type="button" class="cbtn cbtn-fn" data-ins="sin(">sin</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="cos(">cos</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="tan(">tan</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="ln(">ln</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="log(">log₁₀</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-ins="asin(">asin</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="acos(">acos</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="atan(">atan</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="exp(">eˣ</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="10^(">10ˣ</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-ins="^2">x²</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="^">xʸ</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="sqrt(">√x</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="!">n!</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="1/(">1/x</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-ins="(">(</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins=")">)</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="pi">π</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="e">e</button>
+            <button type="button" class="cbtn cbtn-danger" data-sci-act="clear">AC</button>
+
+            <button type="button" class="cbtn" data-ins="7">7</button>
+            <button type="button" class="cbtn" data-ins="8">8</button>
+            <button type="button" class="cbtn" data-ins="9">9</button>
+            <button type="button" class="cbtn cbtn-fn" data-sci-act="back">⌫</button>
+            <button type="button" class="cbtn cbtn-op" data-ins="/">÷</button>
+
+            <button type="button" class="cbtn" data-ins="4">4</button>
+            <button type="button" class="cbtn" data-ins="5">5</button>
+            <button type="button" class="cbtn" data-ins="6">6</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="E">EXP</button>
+            <button type="button" class="cbtn cbtn-op" data-ins="*">×</button>
+
+            <button type="button" class="cbtn" data-ins="1">1</button>
+            <button type="button" class="cbtn" data-ins="2">2</button>
+            <button type="button" class="cbtn" data-ins="3">3</button>
+            <button type="button" class="cbtn cbtn-fn" data-ins="%">%</button>
+            <button type="button" class="cbtn cbtn-op" data-ins="-">−</button>
+
+            <button type="button" class="cbtn" data-ins="0">0</button>
+            <button type="button" class="cbtn" data-ins=".">.</button>
+            <button type="button" class="cbtn cbtn-fn" data-sci-act="ans">Ans</button>
+            <button type="button" class="cbtn cbtn-eq" data-sci-act="eq">=</button>
+            <button type="button" class="cbtn cbtn-op" data-ins="+">+</button>
+          </div>
+        </section>
+
+        <!-- ===== 模式 3：二进制 / 程序员 ===== -->
+        <section class="mode-panel" id="panel-prog">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+            <div class="btn-row">
+              <select class="select mono" id="prog-bits" style="padding:5px 10px;font-size:13px;">
+                <option value="8">8-bit (BYTE)</option>
+                <option value="16">16-bit (WORD)</option>
+                <option value="32" selected>32-bit (DWORD)</option>
+                <option value="64">64-bit (QWORD)</option>
+              </select>
+              <button type="button" class="btn btn-soft btn-sm" id="prog-sign-btn">有符号 (Signed)</button>
+            </div>
+            <span class="mono" style="font-size:12.5px;color:var(--text-muted);" id="prog-expr-bar">&nbsp;</span>
+          </div>
+
+          <div class="radix-rows" id="radix-rows">
+            <div class="radix-row" data-radix="16">
+              <span class="radix-tag">HEX</span>
+              <span class="radix-val" id="val-hex">0</span>
+              <button type="button" class="btn btn-sm copy-radix" data-r="16">复制</button>
+            </div>
+            <div class="radix-row active" data-radix="10">
+              <span class="radix-tag">DEC</span>
+              <span class="radix-val" id="val-dec">0</span>
+              <button type="button" class="btn btn-sm copy-radix" data-r="10">复制</button>
+            </div>
+            <div class="radix-row" data-radix="8">
+              <span class="radix-tag">OCT</span>
+              <span class="radix-val" id="val-oct">0</span>
+              <button type="button" class="btn btn-sm copy-radix" data-r="8">复制</button>
+            </div>
+            <div class="radix-row" data-radix="2">
+              <span class="radix-tag">BIN</span>
+              <span class="radix-val" id="val-bin">0000</span>
+              <button type="button" class="btn btn-sm copy-radix" data-r="2">复制</button>
+            </div>
+          </div>
+
+          <div class="pad-prog" id="pad-prog">
+            <button type="button" class="cbtn cbtn-fn" data-phex="A">A</button>
+            <button type="button" class="cbtn cbtn-fn" data-pbit="AND">AND</button>
+            <button type="button" class="cbtn cbtn-fn" data-pbit="OR">OR</button>
+            <button type="button" class="cbtn cbtn-fn" data-pbit="XOR">XOR</button>
+            <button type="button" class="cbtn cbtn-fn" data-pact="not">NOT ~</button>
+            <button type="button" class="cbtn cbtn-danger" data-pact="clear">AC</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-phex="B">B</button>
+            <button type="button" class="cbtn cbtn-fn" data-pbit="LSH">&lt;&lt;</button>
+            <button type="button" class="cbtn cbtn-fn" data-pbit="RSH">&gt;&gt;</button>
+            <button type="button" class="cbtn cbtn-fn" data-pact="back">⌫</button>
+            <button type="button" class="cbtn cbtn-fn" data-pbit="MOD">MOD</button>
+            <button type="button" class="cbtn cbtn-op" data-pbit="DIV">÷</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-phex="C">C</button>
+            <button type="button" class="cbtn" data-pdig="7">7</button>
+            <button type="button" class="cbtn" data-pdig="8">8</button>
+            <button type="button" class="cbtn" data-pdig="9">9</button>
+            <button type="button" class="cbtn cbtn-fn" data-pact="neg">±</button>
+            <button type="button" class="cbtn cbtn-op" data-pbit="MUL">×</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-phex="D">D</button>
+            <button type="button" class="cbtn" data-pdig="4">4</button>
+            <button type="button" class="cbtn" data-pdig="5">5</button>
+            <button type="button" class="cbtn" data-pdig="6">6</button>
+            <button type="button" class="cbtn cbtn-fn" data-pact="shl1">×2</button>
+            <button type="button" class="cbtn cbtn-op" data-pbit="SUB">−</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-phex="E">E</button>
+            <button type="button" class="cbtn" data-pdig="1">1</button>
+            <button type="button" class="cbtn" data-pdig="2">2</button>
+            <button type="button" class="cbtn" data-pdig="3">3</button>
+            <button type="button" class="cbtn cbtn-fn" data-pact="shr1">÷2</button>
+            <button type="button" class="cbtn cbtn-op" data-pbit="ADD">+</button>
+
+            <button type="button" class="cbtn cbtn-fn" data-phex="F">F</button>
+            <button type="button" class="cbtn" data-pdig="0" style="grid-column: span 3;">0</button>
+            <button type="button" class="cbtn cbtn-eq" data-pact="eq" style="grid-column: span 2;">=</button>
+          </div>
+
+          <div style="margin-top:14px;font-size:12.5px;color:var(--text-muted);display:flex;justify-content:space-between;">
+            <span>交互式二进制位面板（点击任意位即可 0/1 翻转）：</span>
+            <span id="bit-count-note">当前展示低 32 位</span>
+          </div>
+          <div class="bit-grid" id="bit-grid"></div>
+        </section>
+      </div>
+
+      <!-- 右侧：计算历史记录 -->
+      <div class="card">
+        <div class="card-title">
+          <span>计算历史</span>
+          <button type="button" class="btn btn-sm" id="btn-clear-hist">清空</button>
+        </div>
+        <div class="hist-list" id="hist-list">
+          <div style="font-size:13px;color:var(--text-muted);padding:16px 0;text-align:center;">暂无计算记录</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      let activeMode = 'std';
+      const history = [];
+
+      function pushHistory(expr, result) {
+        history.unshift({ expr, result: String(result) });
+        if (history.length > 30) history.pop();
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const list = document.getElementById('hist-list');
+        if (!history.length) {
+          list.innerHTML = '<div style="font-size:13px;color:var(--text-muted);padding:16px 0;text-align:center;">暂无计算记录</div>';
+          return;
+        }
+        list.innerHTML = history.map((h, i) => `
+          <div class="hist-item" data-idx="${i}" title="点击复制结果">
+            <div class="hist-e">${h.expr} =</div>
+            <div class="hist-r">${h.result}</div>
+          </div>
+        `).join('');
+        list.querySelectorAll('.hist-item').forEach(el => {
+          el.addEventListener('click', () => {
+            const item = history[Number(el.dataset.idx)];
+            window.PharmaDesk.copyText(item.result, `已复制 ${item.result} ✓`);
+          });
+        });
+      }
+      document.getElementById('btn-clear-hist').addEventListener('click', () => { history.length = 0; renderHistory(); });
+
+      // 模式切换
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          activeMode = btn.dataset.mode;
+          document.getElementById('panel-' + activeMode).classList.add('active');
+        });
+      });
+
+      function fmtFloat(n) {
+        if (!Number.isFinite(n)) return 'Error';
+        if (Math.abs(n) < 1e-12 && n !== 0) return n.toExponential(6);
+        if (Math.abs(n) >= 1e12) return n.toExponential(6);
+        const s = Number(n.toPrecision(12));
+        return String(s);
+      }
+
+      // ==================== 模式 1：普通计算器 ====================
+      let stdVal = '0', stdPrev = null, stdOp = null, stdReset = false;
+      const stdDisp = document.getElementById('std-display');
+      const stdExpr = document.getElementById('std-expr');
+      const opSym = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+
+      function renderStd() {
+        stdDisp.textContent = stdVal;
+        stdExpr.textContent = stdPrev !== null && stdOp ? `${stdPrev} ${opSym[stdOp]}` : '\u00A0';
+      }
+
+      function stdInputNum(d) {
+        if (stdReset) { stdVal = d === '.' ? '0.' : d; stdReset = false; }
+        else if (d === '.') { if (!stdVal.includes('.')) stdVal += '.'; }
+        else { stdVal = stdVal === '0' ? d : stdVal + d; }
+        renderStd();
+      }
+
+      function stdApplyOp(op) {
+        const cur = parseFloat(stdVal);
+        if (stdPrev !== null && stdOp && !stdReset) {
+          const r = computeBinary(stdPrev, cur, stdOp);
+          stdVal = fmtFloat(r);
+          stdPrev = r;
+        } else {
+          stdPrev = cur;
+        }
+        stdOp = op;
+        stdReset = true;
+        renderStd();
+      }
+
+      function computeBinary(a, b, op) {
+        if (op === '+') return a + b;
+        if (op === '-') return a - b;
+        if (op === '*') return a * b;
+        if (op === '/') return b === 0 ? NaN : a / b;
+        return b;
+      }
+
+      function stdEqual() {
+        if (stdPrev === null || !stdOp) return;
+        const cur = parseFloat(stdVal);
+        const r = computeBinary(stdPrev, cur, stdOp);
+        const resStr = fmtFloat(r);
+        pushHistory(`${stdPrev} ${opSym[stdOp]} ${cur}`, resStr);
+        stdExpr.textContent = `${stdPrev} ${opSym[stdOp]} ${cur} =`;
+        stdVal = resStr;
+        stdPrev = null;
+        stdOp = null;
+        stdReset = true;
+        stdDisp.textContent = stdVal;
+      }
+
+      document.getElementById('pad-std').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.dataset.num) stdInputNum(btn.dataset.num);
+        else if (btn.dataset.op) stdApplyOp(btn.dataset.op);
+        else if (btn.dataset.act === 'clear') { stdVal = '0'; stdPrev = null; stdOp = null; stdReset = false; renderStd(); }
+        else if (btn.dataset.act === 'back') { stdVal = stdVal.length > 1 ? stdVal.slice(0, -1) : '0'; renderStd(); }
+        else if (btn.dataset.act === 'sign') { stdVal = stdVal.startsWith('-') ? stdVal.slice(1) : (stdVal === '0' ? '0' : '-' + stdVal); renderStd(); }
+        else if (btn.dataset.act === 'pct') { stdVal = fmtFloat(parseFloat(stdVal) / 100); renderStd(); }
+        else if (btn.dataset.act === 'eq') stdEqual();
+      });
+
+      // ==================== 模式 2：科学计算器（安全递归下降解析器） ====================
+      let isDeg = true;
+      let lastSciAns = 0;
+      const sciInput = document.getElementById('sci-input');
+      const sciDisp = document.getElementById('sci-display');
+
+      function factorial(n) {
+        if (n < 0 || !Number.isInteger(n) || n > 170) return NaN;
+        let res = 1;
+        for (let i = 2; i <= n; i++) res *= i;
+        return res;
+      }
+
+      function evalSciExpr(raw) {
+        const str = raw
+          .replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-')
+          .replace(/π/g, 'pi').replace(/（/g, '(').replace(/）/g, ')')
+          .replace(/\s+/g, '');
+        if (!str) return 0;
+
+        // 词法分析
+        const tokens = [];
+        let i = 0;
+        while (i < str.length) {
+          const ch = str[i];
+          if (/[0-9.]/.test(ch)) {
+            const m = str.slice(i).match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/);
+            tokens.push({ t: 'num', v: parseFloat(m[0]) });
+            i += m[0].length;
+          } else if (/[a-zA-Z]/.test(ch)) {
+            const m = str.slice(i).match(/^[a-zA-Z]+/);
+            const id = m[0].toLowerCase();
+            if (id === 'pi') tokens.push({ t: 'num', v: Math.PI });
+            else if (id === 'e') tokens.push({ t: 'num', v: Math.E });
+            else if (id === 'ans') tokens.push({ t: 'num', v: lastSciAns });
+            else tokens.push({ t: 'fn', v: id });
+            i += m[0].length;
+          } else if ('+-*/^()!%'.includes(ch)) {
+            tokens.push({ t: 'op', v: ch });
+            i++;
+          } else {
+            throw new Error('不支持的字符: ' + ch);
+          }
+        }
+
+        // 处理隐式乘法：如 2pi, 3(4+5), )(
+        const norm = [];
+        for (let k = 0; k < tokens.length; k++) {
+          const cur = tokens[k];
+          if (norm.length) {
+            const prev = norm[norm.length - 1];
+            const prevVal = prev.t === 'num' || (prev.t === 'op' && (prev.v === ')' || prev.v === '!' || prev.v === '%'));
+            const curStart = cur.t === 'num' || cur.t === 'fn' || (cur.t === 'op' && cur.v === '(');
+            if (prevVal && curStart) norm.push({ t: 'op', v: '*' });
+          }
+          norm.push(cur);
+        }
+
+        let pos = 0;
+        const peek = () => norm[pos];
+        const next = () => norm[pos++];
+
+        function parseAdd() {
+          let v = parseMul();
+          while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) {
+            const op = next().v;
+            const r = parseMul();
+            v = op === '+' ? v + r : v - r;
+          }
+          return v;
+        }
+        function parseMul() {
+          let v = parseUnary();
+          while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')) {
+            const op = next().v;
+            const r = parseUnary();
+            v = op === '*' ? v * r : v / r;
+          }
+          return v;
+        }
+        function parseUnary() {
+          if (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) {
+            const op = next().v;
+            return op === '-' ? -parseUnary() : parseUnary();
+          }
+          return parsePow();
+        }
+        function parsePow() {
+          let v = parsePostfix();
+          if (peek() && peek().t === 'op' && peek().v === '^') {
+            next();
+            return Math.pow(v, parseUnary());
+          }
+          return v;
+        }
+        function parsePostfix() {
+          let v = parsePrimary();
+          while (peek() && peek().t === 'op' && (peek().v === '!' || peek().v === '%')) {
+            const op = next().v;
+            v = op === '!' ? factorial(v) : v / 100;
+          }
+          return v;
+        }
+        function parsePrimary() {
+          const tk = peek();
+          if (!tk) throw new Error('表达式不完整');
+          if (tk.t === 'num') { next(); return tk.v; }
+          if (tk.t === 'op' && tk.v === '(') {
+            next();
+            const v = parseAdd();
+            if (!peek() || peek().v !== ')') throw new Error('缺少右括号');
+            next();
+            return v;
+          }
+          if (tk.t === 'fn') {
+            const fn = next().v;
+            if (!peek() || peek().v !== '(') throw new Error(`函数 ${fn} 后缺少括号`);
+            next();
+            const arg = parseAdd();
+            if (!peek() || peek().v !== ')') throw new Error(`函数 ${fn} 缺少右括号`);
+            next();
+            const toRad = x => isDeg ? (x * Math.PI) / 180 : x;
+            const fromRad = x => isDeg ? (x * 180) / Math.PI : x;
+            switch (fn) {
+              case 'sin': return Math.sin(toRad(arg));
+              case 'cos': return Math.cos(toRad(arg));
+              case 'tan': return Math.tan(toRad(arg));
+              case 'asin': return fromRad(Math.asin(arg));
+              case 'acos': return fromRad(Math.acos(arg));
+              case 'atan': return fromRad(Math.atan(arg));
+              case 'ln': return Math.log(arg);
+              case 'log': return Math.log10(arg);
+              case 'sqrt': return Math.sqrt(arg);
+              case 'cbrt': return Math.cbrt(arg);
+              case 'exp': return Math.exp(arg);
+              case 'abs': return Math.abs(arg);
+              default: throw new Error('未知函数: ' + fn);
+            }
+          }
+          throw new Error('语法错误');
+        }
+
+        const out = parseAdd();
+        if (pos !== norm.length) throw new Error('语法错误');
+        return out;
+      }
+
+      function previewSci() {
+        const s = sciInput.value.trim();
+        if (!s) { sciDisp.textContent = '0'; return; }
+        try {
+          const v = evalSciExpr(s);
+          sciDisp.textContent = fmtFloat(v);
+        } catch (_) {
+          // 输入中途暂不报红
+        }
+      }
+
+      function commitSci() {
+        const s = sciInput.value.trim();
+        if (!s) return;
+        try {
+          const v = evalSciExpr(s);
+          const out = fmtFloat(v);
+          sciDisp.textContent = out;
+          if (Number.isFinite(v)) {
+            lastSciAns = v;
+            pushHistory(s, out);
+          }
+        } catch (err) {
+          sciDisp.textContent = err.message;
+        }
+      }
+
+      sciInput.addEventListener('input', previewSci);
+      sciInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitSci(); } });
+
+      document.getElementById('sci-deg-btn').addEventListener('click', (e) => {
+        isDeg = !isDeg;
+        e.target.textContent = isDeg ? '角度制: DEG' : '弧度制: RAD';
+        previewSci();
+      });
+      document.getElementById('sci-copy-btn').addEventListener('click', () => {
+        window.PharmaDesk.copyText(sciDisp.textContent, '科学计算结果已复制 ✓');
+      });
+
+      document.getElementById('pad-sci').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.dataset.ins) {
+          sciInput.value += btn.dataset.ins;
+          previewSci();
+          sciInput.focus();
+        } else if (btn.dataset.sciAct === 'clear') {
+          sciInput.value = '';
+          sciDisp.textContent = '0';
+        } else if (btn.dataset.sciAct === 'back') {
+          sciInput.value = sciInput.value.slice(0, -1);
+          previewSci();
+        } else if (btn.dataset.sciAct === 'ans') {
+          sciInput.value += 'Ans';
+          previewSci();
+        } else if (btn.dataset.sciAct === 'eq') {
+          commitSci();
+        }
+      });
+
+      // ==================== 模式 3：二进制 / 程序员（BigInt 精确位宽） ====================
+      let progBits = 32;
+      let progSigned = true;
+      let progRadix = 10;
+      let progVal = 0n;     // 无符号掩码表示（0 .. 2^bits - 1）
+      let progPrev = null;  // BigInt
+      let progOp = null;
+      let progReset = false;
+
+      const maskFor = bits => (1n << BigInt(bits)) - 1n;
+      const toSigned = (u, bits) => {
+        const signBit = 1n << BigInt(bits - 1);
+        return (u & signBit) ? u - (1n << BigInt(bits)) : u;
+      };
+      const wrapVal = (v, bits) => v & maskFor(bits);
+
+      function formatBinGrouped(u, bits) {
+        const raw = u.toString(2);
+        const padLen = Math.max(4, Math.ceil(raw.length / 4) * 4);
+        return raw.padStart(padLen, '0').replace(/(.{4})(?=.)/g, '$1 ');
+      }
+
+      function formatHexGrouped(u) {
+        return u.toString(16).toUpperCase().replace(/\B(?=(\w{4})+(?!\w))/g, ' ');
+      }
+
+      function renderProg() {
+        const u = wrapVal(progVal, progBits);
+        progVal = u;
+        const decVal = progSigned ? toSigned(u, progBits) : u;
+
+        document.getElementById('val-hex').textContent = formatHexGrouped(u);
+        document.getElementById('val-dec').textContent = decVal.toString(10);
+        document.getElementById('val-oct').textContent = u.toString(8);
+        document.getElementById('val-bin').textContent = formatBinGrouped(u, progBits);
+        document.getElementById('prog-expr-bar').textContent = progPrev !== null && progOp
+          ? `${(progSigned ? toSigned(progPrev, progBits) : progPrev).toString(progRadix).toUpperCase()} ${progOp}`
+          : '\u00A0';
+
+        // 按当前进制启用/禁用键盘按键
+        document.querySelectorAll('#pad-prog [data-phex]').forEach(b => { b.disabled = progRadix < 16; });
+        document.querySelectorAll('#pad-prog [data-pdig]').forEach(b => {
+          b.disabled = parseInt(b.dataset.pdig, 10) >= progRadix;
+        });
+
+        // 渲染交互式二进制位面板（64-bit 时展示低 32 位以免过长，其余完整展示）
+        const showBits = Math.min(progBits, 32);
+        document.getElementById('bit-count-note').textContent = progBits === 64 ? '可点击翻转低 32 位（完整 64 位运算）' : `完整 ${progBits} 位（点击 0/1 翻转）`;
+        const grid = document.getElementById('bit-grid');
+        let html = '';
+        for (let hi = showBits - 1; hi >= 0; hi -= 4) {
+          html += '<div class="nibble"><div class="nibble-bits">';
+          for (let b = hi; b > hi - 4; b--) {
+            const isOn = ((u >> BigInt(b)) & 1n) === 1n;
+            html += `<button type="button" class="bit-cell ${isOn ? 'on' : ''}" data-bit="${b}">${isOn ? '1' : '0'}</button>`;
+          }
+          html += `</div><div class="nibble-idx">${hi}..${hi - 3}</div></div>`;
+        }
+        grid.innerHTML = html;
+      }
+
+      document.getElementById('bit-grid').addEventListener('click', (e) => {
+        const cell = e.target.closest('.bit-cell');
+        if (!cell) return;
+        const b = BigInt(cell.dataset.bit);
+        progVal = wrapVal(progVal ^ (1n << b), progBits);
+        progReset = false;
+        renderProg();
+      });
+
+      document.getElementById('radix-rows').addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('.copy-radix');
+        if (copyBtn) {
+          e.stopPropagation();
+          const r = copyBtn.dataset.r;
+          const map = { '16': 'val-hex', '10': 'val-dec', '8': 'val-oct', '2': 'val-bin' };
+          const text = document.getElementById(map[r]).textContent.replace(/\s+/g, '');
+          window.PharmaDesk.copyText(text, `已复制 ${r} 进制数值 ✓`);
+          return;
+        }
+        const row = e.target.closest('.radix-row');
+        if (!row) return;
+        progRadix = parseInt(row.dataset.radix, 10);
+        document.querySelectorAll('.radix-row').forEach(r => r.classList.toggle('active', r === row));
+        renderProg();
+      });
+
+      document.getElementById('prog-bits').addEventListener('change', (e) => {
+        progBits = parseInt(e.target.value, 10);
+        progVal = wrapVal(progVal, progBits);
+        renderProg();
+      });
+
+      document.getElementById('prog-sign-btn').addEventListener('click', (e) => {
+        progSigned = !progSigned;
+        e.target.textContent = progSigned ? '有符号 (Signed)' : '无符号 (Unsigned)';
+        renderProg();
+      });
+
+      function progPushDigit(ch) {
+        const d = BigInt(parseInt(ch, 16));
+        const base = BigInt(progRadix);
+        if (progReset) {
+          progVal = wrapVal(d, progBits);
+          progReset = false;
+        } else {
+          progVal = wrapVal(progVal * base + d, progBits);
+        }
+        renderProg();
+      }
+
+      function progCompute(aU, bU, op) {
+        const a = progSigned ? toSigned(aU, progBits) : aU;
+        const b = progSigned ? toSigned(bU, progBits) : bU;
+        let res = 0n;
+        switch (op) {
+          case 'ADD': res = a + b; break;
+          case 'SUB': res = a - b; break;
+          case 'MUL': res = a * b; break;
+          case 'DIV': res = b === 0n ? 0n : a / b; break;
+          case 'MOD': res = b === 0n ? 0n : a % b; break;
+          case 'AND': res = aU & bU; break;
+          case 'OR':  res = aU | bU; break;
+          case 'XOR': res = aU ^ bU; break;
+          case 'LSH': res = aU << (bU > 64n ? 64n : bU); break;
+          case 'RSH': res = progSigned ? (a >> (bU > 64n ? 64n : bU)) : (aU >> (bU > 64n ? 64n : bU)); break;
+        }
+        return wrapVal(res, progBits);
+      }
+
+      document.getElementById('pad-prog').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn || btn.disabled) return;
+        if (btn.dataset.pdig) progPushDigit(btn.dataset.pdig);
+        else if (btn.dataset.phex) progPushDigit(btn.dataset.phex);
+        else if (btn.dataset.pbit) {
+          if (progPrev !== null && progOp && !progReset) {
+            progVal = progCompute(progPrev, progVal, progOp);
+          }
+          progPrev = progVal;
+          progOp = btn.dataset.pbit;
+          progReset = true;
+          renderProg();
+        } else if (btn.dataset.pact === 'eq') {
+          if (progPrev !== null && progOp) {
+            const aStr = (progSigned ? toSigned(progPrev, progBits) : progPrev).toString(progRadix).toUpperCase();
+            const bStr = (progSigned ? toSigned(progVal, progBits) : progVal).toString(progRadix).toUpperCase();
+            progVal = progCompute(progPrev, progVal, progOp);
+            const rStr = (progSigned ? toSigned(progVal, progBits) : progVal).toString(progRadix).toUpperCase();
+            pushHistory(`[${progRadix}进制] ${aStr} ${progOp} ${bStr}`, rStr);
+            progPrev = null; progOp = null; progReset = true;
+            renderProg();
+          }
+        } else if (btn.dataset.pact === 'clear') {
+          progVal = 0n; progPrev = null; progOp = null; progReset = false; renderProg();
+        } else if (btn.dataset.pact === 'back') {
+          progVal = progVal / BigInt(progRadix); renderProg();
+        } else if (btn.dataset.pact === 'not') {
+          progVal = wrapVal(~progVal, progBits); renderProg();
+        } else if (btn.dataset.pact === 'neg') {
+          progVal = wrapVal(-progVal, progBits); renderProg();
+        } else if (btn.dataset.pact === 'shl1') {
+          progVal = wrapVal(progVal << 1n, progBits); renderProg();
+        } else if (btn.dataset.pact === 'shr1') {
+          progVal = wrapVal(progVal >> 1n, progBits); renderProg();
+        }
+      });
+
+      // 全局键盘快捷键（普通模式 & 程序员模式）
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (activeMode === 'std') {
+          if (/^[0-9.]$/.test(e.key)) { e.preventDefault(); stdInputNum(e.key); }
+          else if ('+-*/'.includes(e.key)) { e.preventDefault(); stdApplyOp(e.key); }
+          else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); stdEqual(); }
+          else if (e.key === 'Backspace') { e.preventDefault(); stdVal = stdVal.length > 1 ? stdVal.slice(0, -1) : '0'; renderStd(); }
+          else if (e.key === 'Escape') { stdVal = '0'; stdPrev = null; stdOp = null; stdReset = false; renderStd(); }
+        } else if (activeMode === 'prog') {
+          const up = e.key.toUpperCase();
+          if (/^[0-9A-F]$/.test(up) && parseInt(up, 16) < progRadix) {
+            e.preventDefault(); progPushDigit(up);
+          } else if (e.key === 'Backspace') {
+            e.preventDefault(); progVal = progVal / BigInt(progRadix); renderProg();
+          } else if (e.key === 'Escape') {
+            progVal = 0n; progPrev = null; progOp = null; progReset = false; renderProg();
+          }
+        }
+      });
+
+      renderStd();
+      renderProg();
+    })();
+  </script>
+</body>
+</html>

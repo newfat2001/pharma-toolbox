@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="clinical">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>临床统计 &amp; 疗效速算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .table-2x2 {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+    }
+    .table-2x2 th, .table-2x2 td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: center;
+      font-size: 13.5px;
+    }
+    .table-2x2 th {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .table-2x2 input {
+      text-align: center;
+      max-width: 110px;
+      margin: 0 auto;
+    }
+    .sig-banner {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .sig-yes { background: var(--green-soft); color: var(--green); }
+    .sig-no  { background: var(--amber-soft); color: var(--amber); }
+    .sentence-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🩺 临床统计 &amp; 疗效速算</h1>
+        <p>解读临床试验论文和新闻稿时随手验算：RR、RRR、ARR、NNT/NNH、优势比 OR（含 95% CI），以及精确 Fisher 检验与卡方检验 p 值。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="grid-2">
+      <!-- 左侧：四格表输入 -->
+      <div class="card">
+        <div class="card-title">
+          <span>输入临床两组数据</span>
+          <div class="btn-row">
+            <button type="button" class="chip cl-preset" data-type="harm" data-a="569" data-n1="8803" data-c="701" data-n2="8801" data-label="SELECT 心血管 MACE">SELECT 心血管获益</button>
+            <button type="button" class="chip cl-preset" data-type="benefit" data-a="48" data-n1="100" data-c="30" data-n2="100" data-label="肿瘤 ORR 对比">肿瘤 ORR 对比</button>
+            <button type="button" class="chip cl-preset" data-type="benefit" data-a="14" data-n1="25" data-c="7" data-n2="25" data-label="小样本 II 期">小样本 II 期</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>终点事件性质 <span class="field-hint">决定 NNT 与获益方向的解释</span></label>
+          <select class="select" id="cl-type">
+            <option value="harm">不良事件终点（如死亡、复发、MACE，发生率越低越好）</option>
+            <option value="benefit">获益事件终点（如 ORR、pCR、临床治愈，发生率越高越好）</option>
+          </select>
+        </div>
+
+        <table class="table-2x2">
+          <thead>
+            <tr>
+              <th>组别</th>
+              <th>发生事件数</th>
+              <th>总样本量 (N)</th>
+              <th>未发生</th>
+              <th>事件率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>试验组 (Treatment)</strong></td>
+              <td><input type="number" min="0" step="1" class="input mono" id="cl-a" value="569"></td>
+              <td><input type="number" min="1" step="1" class="input mono" id="cl-n1" value="8803"></td>
+              <td class="mono" id="cl-b">—</td>
+              <td class="mono" id="cl-eer" style="font-weight:700;color:var(--accent);">—</td>
+            </tr>
+            <tr>
+              <td><strong>对照组 (Control)</strong></td>
+              <td><input type="number" min="0" step="1" class="input mono" id="cl-c" value="701"></td>
+              <td><input type="number" min="1" step="1" class="input mono" id="cl-n2" value="8801"></td>
+              <td class="mono" id="cl-d">—</td>
+              <td class="mono" id="cl-cer" style="font-weight:700;">—</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div id="cl-err" style="color:var(--red);font-size:13px;display:none;margin-bottom:10px;"></div>
+
+        <div class="field">
+          <label>
+            <span>可直接参考的中文解读句式</span>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-copy-cl">复制解读</button>
+          </label>
+          <div class="sentence-box" id="cl-sentence">—</div>
+        </div>
+      </div>
+
+      <!-- 右侧：结果卡片 -->
+      <div class="card">
+        <div class="card-title">
+          <span>疗效指标与统计显著性</span>
+          <span class="badge badge-accent">双侧 α = 0.05</span>
+        </div>
+
+        <div id="cl-sig-banner" class="sig-banner sig-yes">—</div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="stat-box highlight">
+            <span class="stat-label" id="lbl-nnt">需治人数 (NNT)</span>
+            <span class="stat-value" id="res-nnt">—</span>
+            <span class="stat-sub" id="sub-nnt">—</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="lbl-arr">绝对风险差 (ARR)</span>
+            <span class="stat-value" id="res-arr">—</span>
+            <span class="stat-sub" id="sub-rrr">相对变动 (RRR): —</span>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="stat-box">
+            <span class="stat-label">相对风险 RR (95% CI)</span>
+            <span class="stat-value" style="font-size:18px;" id="res-rr">—</span>
+            <span class="stat-sub" id="res-rr-ci">—</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">优势比 OR (95% CI)</span>
+            <span class="stat-value" style="font-size:18px;" id="res-or">—</span>
+            <span class="stat-sub" id="res-or-ci">—</span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>假设检验方法</th>
+                <th class="num">统计量</th>
+                <th class="num">双侧 p 值</th>
+                <th>结论</th>
+              </tr>
+            </thead>
+            <tbody id="cl-test-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      // 高精度 erfc（Abramowitz & Stegun 7.1.26）
+      function erfc(x) {
+        const z = Math.abs(x);
+        const t = 1 / (1 + 0.5 * z);
+        const ans = t * Math.exp(
+          -z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+          t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+          t * (-0.82215223 + t * 0.17087277))))))))
+        );
+        return x >= 0 ? ans : 2 - ans;
+      }
+
+      function chi2PValue(chi2) {
+        if (!(chi2 >= 0)) return 1;
+        return erfc(Math.sqrt(chi2 / 2));
+      }
+
+      // 对数阶乘表 + Stirling 近似
+      const logFactCache = [0, 0];
+      function logFact(n) {
+        if (n < 0) return 0;
+        if (n <= 30000) {
+          for (let i = logFactCache.length; i <= n; i++) {
+            logFactCache[i] = logFactCache[i - 1] + Math.log(i);
+          }
+          return logFactCache[n];
+        }
+        return n * Math.log(n) - n + 0.5 * Math.log(2 * Math.PI * n) + 1 / (12 * n);
+      }
+
+      function logChoose(n, k) {
+        if (k < 0 || k > n) return -Infinity;
+        return logFact(n) - logFact(k) - logFact(n - k);
+      }
+
+      function fisherTwoSided(a, b, c, d) {
+        const r1 = a + b, r2 = c + d, c1 = a + c, N = r1 + r2;
+        const kMin = Math.max(0, c1 - r2);
+        const kMax = Math.min(r1, c1);
+        if (kMax - kMin > 25000) return null; // 超大样本时直接参考卡方
+        const denom = logChoose(N, c1);
+        const pObs = Math.exp(logChoose(r1, a) + logChoose(r2, c1 - a) - denom);
+        const tol = pObs * (1 + 1e-10);
+        let pSum = 0;
+        for (let k = kMin; k <= kMax; k++) {
+          const pk = Math.exp(logChoose(r1, k) + logChoose(r2, c1 - k) - denom);
+          if (pk <= tol) pSum += pk;
+        }
+        return Math.min(1, pSum);
+      }
+
+      function fmtP(p) {
+        if (p === null || !Number.isFinite(p)) return '样本过大 (参考卡方)';
+        if (p < 0.0001) return '< 0.0001';
+        if (p < 0.001) return p.toFixed(4);
+        return p.toFixed(4);
+      }
+
+      function sigBadge(p) {
+        if (p === null) return '<span class="badge">大样本</span>';
+        if (p < 0.001) return '<span class="badge badge-green">*** p &lt; 0.001</span>';
+        if (p < 0.01)  return '<span class="badge badge-green">** p &lt; 0.01</span>';
+        if (p < 0.05)  return '<span class="badge badge-green">* p &lt; 0.05</span>';
+        return '<span class="badge badge-amber">NS (p ≥ 0.05)</span>';
+      }
+
+      let lastSentence = '';
+
+      function calc() {
+        const type = document.getElementById('cl-type').value;
+        const a = parseInt(document.getElementById('cl-a').value, 10);
+        const n1 = parseInt(document.getElementById('cl-n1').value, 10);
+        const c = parseInt(document.getElementById('cl-c').value, 10);
+        const n2 = parseInt(document.getElementById('cl-n2').value, 10);
+        const errEl = document.getElementById('cl-err');
+
+        if (!(n1 > 0 && n2 > 0 && a >= 0 && c >= 0 && a <= n1 && c <= n2)) {
+          errEl.style.display = 'block';
+          errEl.textContent = '请确保事件数 ≥ 0 且不超过该组总样本量。';
+          return;
+        }
+        errEl.style.display = 'none';
+
+        const b = n1 - a;
+        const d = n2 - c;
+        const eer = a / n1;
+        const cer = c / n2;
+
+        document.getElementById('cl-b').textContent = b;
+        document.getElementById('cl-d').textContent = d;
+        document.getElementById('cl-eer').textContent = (eer * 100).toFixed(2) + '%';
+        document.getElementById('cl-cer').textContent = (cer * 100).toFixed(2) + '%';
+
+        // 0 格修正（用于 RR / OR 与 CI）
+        const hasZero = (a === 0 || b === 0 || c === 0 || d === 0);
+        const aa = hasZero ? a + 0.5 : a;
+        const bb = hasZero ? b + 0.5 : b;
+        const cc = hasZero ? c + 0.5 : c;
+        const dd = hasZero ? d + 0.5 : d;
+
+        const rr = (aa / (aa + bb)) / (cc / (cc + dd));
+        const seLnRR = Math.sqrt((1 / aa - 1 / (aa + bb)) + (1 / cc - 1 / (cc + dd)));
+        const rrLo = Math.exp(Math.log(rr) - 1.96 * seLnRR);
+        const rrHi = Math.exp(Math.log(rr) + 1.96 * seLnRR);
+
+        const orVal = (aa * dd) / (bb * cc);
+        const seLnOR = Math.sqrt(1 / aa + 1 / bb + 1 / cc + 1 / dd);
+        const orLo = Math.exp(Math.log(orVal) - 1.96 * seLnOR);
+        const orHi = Math.exp(Math.log(orVal) + 1.96 * seLnOR);
+
+        document.getElementById('res-rr').textContent = rr.toFixed(3);
+        document.getElementById('res-rr-ci').textContent = `95% CI: ${rrLo.toFixed(3)} – ${rrHi.toFixed(3)}`;
+        document.getElementById('res-or').textContent = orVal.toFixed(3);
+        document.getElementById('res-or-ci').textContent = `95% CI: ${orLo.toFixed(3)} – ${orHi.toFixed(3)}`;
+
+        // ARR / RRR / NNT（区分不良事件终点 vs 获益事件终点）
+        const benefitDiff = type === 'harm' ? (cer - eer) : (eer - cer);
+        const absDiff = Math.abs(benefitDiff);
+        const isBenefit = benefitDiff > 0;
+        const relChange = cer > 0 ? (benefitDiff / cer) : NaN;
+        const nnt = absDiff > 0 ? 1 / absDiff : Infinity;
+
+        document.getElementById('lbl-arr').textContent = type === 'harm' ? '绝对风险降低 (ARR)' : '绝对率差 (ARD)';
+        document.getElementById('res-arr').textContent = `${benefitDiff >= 0 ? '+' : ''}${(benefitDiff * 100).toFixed(2)}%`;
+        document.getElementById('sub-rrr').textContent = type === 'harm'
+          ? `相对风险降低 (RRR): ${Number.isFinite(relChange) ? (relChange * 100).toFixed(1) + '%' : '—'}`
+          : `相对提升: ${Number.isFinite(relChange) ? (relChange >= 0 ? '+' : '') + (relChange * 100).toFixed(1) + '%' : '—'}`;
+
+        if (!Number.isFinite(nnt)) {
+          document.getElementById('lbl-nnt').textContent = '需治人数 (NNT)';
+          document.getElementById('res-nnt').textContent = '∞';
+          document.getElementById('sub-nnt').textContent = '两组事件率完全相同';
+        } else if (isBenefit) {
+          document.getElementById('lbl-nnt').textContent = '需治人数 (NNT · 获益)';
+          document.getElementById('res-nnt').textContent = Math.ceil(nnt).toLocaleString('zh-CN');
+          document.getElementById('sub-nnt').textContent = `精确值 ${nnt.toFixed(1)}：每治疗约 ${Math.ceil(nnt)} 人多 1 例获益`;
+        } else {
+          document.getElementById('lbl-nnt').textContent = '需害人数 (NNH · 风险升)';
+          document.getElementById('res-nnt').textContent = Math.ceil(nnt).toLocaleString('zh-CN');
+          document.getElementById('sub-nnt').textContent = `精确值 ${nnt.toFixed(1)}：试验组该方向表现劣于对照`;
+        }
+
+        // 卡方检验 + Yates 连续性校正 + Fisher 精确检验
+        const N = a + b + c + d;
+        const denom = (a + b) * (c + d) * (a + c) * (b + d);
+        const numRaw = a * d - b * c;
+        const chi2 = denom > 0 ? (N * numRaw * numRaw) / denom : 0;
+        const pChi2 = chi2PValue(chi2);
+
+        const numYates = Math.max(0, Math.abs(numRaw) - N / 2);
+        const chi2Yates = denom > 0 ? (N * numYates * numYates) / denom : 0;
+        const pYates = chi2PValue(chi2Yates);
+
+        const minExp = Math.min((a + b) * (a + c), (a + b) * (b + d), (c + d) * (a + c), (c + d) * (b + d)) / N;
+        const pFisher = fisherTwoSided(a, b, c, d);
+        const primaryP = (minExp < 5 && pFisher !== null) ? pFisher : (pFisher !== null ? pFisher : pChi2);
+
+        const banner = document.getElementById('cl-sig-banner');
+        if (primaryP < 0.05) {
+          banner.className = 'sig-banner sig-yes';
+          banner.textContent = `✓ 两组差异具有统计学意义（p = ${fmtP(primaryP)} < 0.05${minExp < 5 ? '，小样本推荐采用 Fisher 精确检验' : ''}）`;
+        } else {
+          banner.className = 'sig-banner sig-no';
+          banner.textContent = `⚠ 两组差异尚未达到统计学显著水平（p = ${fmtP(primaryP)} ≥ 0.05）`;
+        }
+
+        document.getElementById('cl-test-tbody').innerHTML = `
+          <tr>
+            <td><strong>Fisher 精确检验（双侧）</strong></td>
+            <td class="num">精确分布</td>
+            <td class="num">${fmtP(pFisher)}</td>
+            <td>${sigBadge(pFisher)}</td>
+          </tr>
+          <tr>
+            <td>Pearson 卡方检验 (χ², df=1)</td>
+            <td class="num">${chi2.toFixed(3)}</td>
+            <td class="num">${fmtP(pChi2)}</td>
+            <td>${sigBadge(pChi2)}</td>
+          </tr>
+          <tr>
+            <td>Yates 连续性校正卡方</td>
+            <td class="num">${chi2Yates.toFixed(3)}</td>
+            <td class="num">${fmtP(pYates)}</td>
+            <td>${sigBadge(pYates)}</td>
+          </tr>
+        `;
+
+        // 自动生成写作解读文案
+        const pText = primaryP < 0.0001 ? 'p < 0.0001' : `p = ${primaryP.toFixed(4)}`;
+        if (type === 'harm') {
+          lastSentence = `试验组事件发生率为 ${(eer * 100).toFixed(2)}%（${a}/${n1}），对照组为 ${(cer * 100).toFixed(2)}%（${c}/${n2}），相对风险 RR = ${rr.toFixed(2)}（95% CI: ${rrLo.toFixed(2)}–${rrHi.toFixed(2)}，${pText}），绝对风险${benefitDiff >= 0 ? '降低' : '增加'} ${(absDiff * 100).toFixed(2)} 个百分点${isBenefit && Number.isFinite(nnt) ? `，对应需治人数 NNT ≈ ${Math.ceil(nnt)} 人` : ''}。`;
+        } else {
+          lastSentence = `试验组有效率（事件率）为 ${(eer * 100).toFixed(2)}%（${a}/${n1}），对照组为 ${(cer * 100).toFixed(2)}%（${c}/${n2}），绝对差异为 ${benefitDiff >= 0 ? '+' : ''}${(benefitDiff * 100).toFixed(2)} 个百分点，优势比 OR = ${orVal.toFixed(2)}（95% CI: ${orLo.toFixed(2)}–${orHi.toFixed(2)}，${pText}）${isBenefit && Number.isFinite(nnt) ? `，NNT ≈ ${Math.ceil(nnt)} 人` : ''}。`;
+        }
+        document.getElementById('cl-sentence').textContent = lastSentence;
+      }
+
+      ['cl-type', 'cl-a', 'cl-n1', 'cl-c', 'cl-n2'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calc);
+        document.getElementById(id).addEventListener('change', calc);
+      });
+
+      document.querySelectorAll('.cl-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('cl-type').value = btn.dataset.type;
+          document.getElementById('cl-a').value = btn.dataset.a;
+          document.getElementById('cl-n1').value = btn.dataset.n1;
+          document.getElementById('cl-c').value = btn.dataset.c;
+          document.getElementById('cl-n2').value = btn.dataset.n2;
+          calc();
+        });
+      });
+
+      document.getElementById('btn-copy-cl').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastSentence, '临床解读句式已复制 ✓');
+      });
+
+      calc();
+    })();
+  </script>
+</body>
+</html>

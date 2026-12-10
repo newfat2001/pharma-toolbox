@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="cagr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAGR &amp; 行业增速计算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .sentence-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--text);
+    }
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      min-width: 80px;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #0ea5e9);
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>📈 CAGR &amp; 行业增速计算</h1>
+        <p>年复合增长率正算、市场规模预测、达标年数反推与 YoY 同比速算，支持一键复制写作句式与 Markdown 表格。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-mode="cagr">正算 CAGR</button>
+      <button type="button" class="tab-btn" data-mode="future">按 CAGR 预测终值</button>
+      <button type="button" class="tab-btn" data-mode="years">反推达标年数</button>
+      <button type="button" class="tab-btn" data-mode="yoy">YoY / 同比速算</button>
+    </div>
+
+    <!-- 模式 1：正算 CAGR -->
+    <section class="mode-panel active" id="panel-cagr">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>输入参数</span>
+            <div class="btn-row">
+              <button type="button" class="chip" id="preset-glp1">示例：GLP-1 市场</button>
+              <button type="button" class="chip" id="preset-adc">示例：ADC 规模</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>起始值（期初）</label>
+              <input type="number" step="any" class="input mono" id="cagr-start" value="360">
+            </div>
+            <div class="field">
+              <label>终止值（期末）</label>
+              <input type="number" step="any" class="input mono" id="cagr-end" value="1300">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>起始年份 <span class="field-hint">用于自动算期数</span></label>
+              <input type="number" step="1" class="input mono" id="cagr-y0" value="2023">
+            </div>
+            <div class="field">
+              <label>终止年份</label>
+              <input type="number" step="1" class="input mono" id="cagr-y1" value="2030">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>复利期数（年） <span class="field-hint">支持小数</span></label>
+              <input type="number" step="any" class="input mono" id="cagr-n" value="7">
+            </div>
+            <div class="field">
+              <label>数值单位 <span class="field-hint">用于生成文案/表格</span></label>
+              <input type="text" class="input" id="cagr-unit" value="亿美元" placeholder="如 亿美元 / 亿元">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>计算结果</span>
+            <span class="badge badge-accent">实时更新</span>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">年复合增长率 (CAGR)</span>
+              <span class="stat-value" id="res-cagr">—</span>
+              <span class="stat-sub" id="res-cagr-sub">公式: (终值/初值)^(1/n) - 1</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">总增长倍数 / 累计增幅</span>
+              <span class="stat-value" id="res-multiple">—</span>
+              <span class="stat-sub" id="res-total-pct">—</span>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="stat-box">
+              <span class="stat-label">绝对增量</span>
+              <span class="stat-value" id="res-delta">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">按此增速翻倍所需时间</span>
+              <span class="stat-value" id="res-double">—</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>
+              <span>可直接粘贴的写作表述</span>
+              <button type="button" class="btn btn-soft btn-sm" id="copy-sentence">复制文案</button>
+            </label>
+            <div class="sentence-box" id="cagr-sentence">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <div class="card-title">
+          <span>按 CAGR 平滑推演的逐年明细</span>
+          <button type="button" class="btn btn-sm" id="copy-md-table">复制 Markdown 表格</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>年份 / 期次</th>
+                <th class="num">推算数值</th>
+                <th class="num">较上年增量</th>
+                <th class="num">相对基期倍数</th>
+                <th>增长趋势</th>
+              </tr>
+            </thead>
+            <tbody id="cagr-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模式 2：预测终值 -->
+    <section class="mode-panel" id="panel-future">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>按固定 CAGR 预测未来规模</span></div>
+          <div class="field">
+            <label>起始值</label>
+            <input type="number" step="any" class="input mono" id="fut-start" value="50">
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>预期 CAGR (%)</label>
+              <input type="number" step="any" class="input mono" id="fut-rate" value="18.5">
+            </div>
+            <div class="field">
+              <label>增长年数 (n)</label>
+              <input type="number" step="any" class="input mono" id="fut-n" value="5">
+            </div>
+          </div>
+          <div class="field">
+            <label>单位</label>
+            <input type="text" class="input" id="fut-unit" value="亿美元">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>预测结果</span></div>
+          <div class="stat-box highlight" style="margin-bottom:14px;">
+            <span class="stat-label">n 年后预测终值</span>
+            <span class="stat-value" id="fut-res">—</span>
+            <span class="stat-sub" id="fut-sub">—</span>
+          </div>
+          <div class="grid-2">
+            <div class="stat-box">
+              <span class="stat-label">累计增长倍数</span>
+              <span class="stat-value" id="fut-mult">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">累计绝对增量</span>
+              <span class="stat-value" id="fut-delta">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模式 3：反推年数 -->
+    <section class="mode-panel" id="panel-years">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>从初始值增长到目标值需要几年？</span></div>
+          <div class="grid-2">
+            <div class="field">
+              <label>当前值</label>
+              <input type="number" step="any" class="input mono" id="yr-start" value="100">
+            </div>
+            <div class="field">
+              <label>目标值</label>
+              <input type="number" step="any" class="input mono" id="yr-target" value="200">
+            </div>
+          </div>
+          <div class="field">
+            <label>年复合增长率 CAGR (%)</label>
+            <input type="number" step="any" class="input mono" id="yr-rate" value="15">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>所需时间</span></div>
+          <div class="stat-box highlight" style="margin-bottom:14px;">
+            <span class="stat-label">精确所需年数</span>
+            <span class="stat-value" id="yr-res">—</span>
+            <span class="stat-sub" id="yr-sub">公式: ln(目标/当前) / ln(1 + CAGR)</span>
+          </div>
+          <div class="callout">
+            <span>💡 经验法则（72 法则）：72 ÷ CAGR(%) 约等于翻倍所需年数，适合写稿时快速心算复核。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模式 4：YoY 同比速算 -->
+    <section class="mode-panel" id="panel-yoy">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>单期同比（YoY）/ 环比（QoQ）速算</span></div>
+          <div class="grid-2">
+            <div class="field">
+              <label>基期数值（去年 / 上期）</label>
+              <input type="number" step="any" class="input mono" id="yoy-prev" value="42.6">
+            </div>
+            <div class="field">
+              <label>本期数值（今年 / 当期）</label>
+              <input type="number" step="any" class="input mono" id="yoy-curr" value="58.9">
+            </div>
+          </div>
+          <div class="field">
+            <label>单位</label>
+            <input type="text" class="input" id="yoy-unit" value="亿元">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>变动结果</span></div>
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">同比增长率 (YoY)</span>
+              <span class="stat-value" id="yoy-pct">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">同比变化量</span>
+              <span class="stat-value" id="yoy-diff">—</span>
+            </div>
+          </div>
+          <div class="sentence-box" id="yoy-sentence">—</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      const fmtNum = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: d }) : '—';
+      const fmtPct = (v, d = 2) => Number.isFinite(v) ? (v >= 0 ? '+' : '') + (v * 100).toFixed(d) + '%' : '—';
+
+      // Tab 切换
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.mode).classList.add('active');
+        });
+      });
+
+      // ---- 模式 1：正算 CAGR ----
+      const startEl = document.getElementById('cagr-start');
+      const endEl = document.getElementById('cagr-end');
+      const y0El = document.getElementById('cagr-y0');
+      const y1El = document.getElementById('cagr-y1');
+      const nEl = document.getElementById('cagr-n');
+      const unitEl = document.getElementById('cagr-unit');
+      let lastMdTable = '';
+      let lastSentence = '';
+
+      function syncYearsToN() {
+        const y0 = parseFloat(y0El.value);
+        const y1 = parseFloat(y1El.value);
+        if (Number.isFinite(y0) && Number.isFinite(y1) && y1 > y0) {
+          nEl.value = y1 - y0;
+        }
+        calcCagr();
+      }
+
+      function calcCagr() {
+        const s = parseFloat(startEl.value);
+        const e = parseFloat(endEl.value);
+        const n = parseFloat(nEl.value);
+        const y0 = parseInt(y0El.value, 10);
+        const y1 = parseInt(y1El.value, 10);
+        const unit = unitEl.value.trim();
+
+        const resCagr = document.getElementById('res-cagr');
+        const resMult = document.getElementById('res-multiple');
+        const resTotalPct = document.getElementById('res-total-pct');
+        const resDelta = document.getElementById('res-delta');
+        const resDouble = document.getElementById('res-double');
+        const sentenceEl = document.getElementById('cagr-sentence');
+        const tbody = document.getElementById('cagr-tbody');
+
+        if (!(s > 0 && e > 0 && n > 0)) {
+          resCagr.textContent = '需均大于 0';
+          resMult.textContent = '—';
+          resTotalPct.textContent = '—';
+          resDelta.textContent = '—';
+          resDouble.textContent = '—';
+          sentenceEl.textContent = '请输入大于 0 的起始值、终止值和复利期数。';
+          tbody.innerHTML = '';
+          lastMdTable = '';
+          lastSentence = '';
+          return;
+        }
+
+        const cagr = Math.pow(e / s, 1 / n) - 1;
+        const mult = e / s;
+        const totalPct = (e - s) / s;
+        const delta = e - s;
+        const doubleYears = cagr > 0 ? Math.log(2) / Math.log(1 + cagr) : NaN;
+
+        resCagr.textContent = (cagr * 100).toFixed(2) + '%';
+        resMult.textContent = mult.toFixed(2) + '×';
+        resTotalPct.textContent = '累计变动 ' + fmtPct(totalPct, 1);
+        resDelta.textContent = (delta >= 0 ? '+' : '') + fmtNum(delta, 2) + (unit ? ' ' + unit : '');
+        resDouble.textContent = Number.isFinite(doubleYears) ? doubleYears.toFixed(2) + ' 年' : '不适用';
+
+        const periodText = (Number.isFinite(y0) && Number.isFinite(y1) && y1 - y0 === n)
+          ? `${y0}—${y1} 年（共 ${n} 年）`
+          : `在 ${n} 年期内`;
+        const trendWord = cagr >= 0 ? '增长至' : '下降至';
+        lastSentence = `${periodText}，规模由 ${fmtNum(s, 2)} ${unit} ${trendWord} ${fmtNum(e, 2)} ${unit}，年复合增长率（CAGR）为 ${(cagr * 100).toFixed(2)}%，累计变动 ${fmtPct(totalPct, 1)}（${mult.toFixed(2)} 倍）。`.replace(/\s+/g, ' ');
+        sentenceEl.textContent = lastSentence;
+
+        // 逐年明细表（最多展开 30 行）
+        const steps = Math.min(Math.ceil(n), 30);
+        const rows = [];
+        let maxVal = Math.max(s, e);
+        for (let i = 0; i <= steps; i++) {
+          const t = i === steps ? n : i;
+          const val = s * Math.pow(1 + cagr, t);
+          if (val > maxVal) maxVal = val;
+          const prevVal = i === 0 ? null : s * Math.pow(1 + cagr, i - 1);
+          const label = (Number.isFinite(y0) && Number.isFinite(y1) && y1 - y0 === n && Number.isInteger(t))
+            ? `${y0 + t} 年`
+            : `第 ${Number.isInteger(t) ? t : t.toFixed(1)} 年`;
+          rows.push({
+            label,
+            val,
+            diff: prevVal === null ? null : val - prevVal,
+            ratio: val / s
+          });
+        }
+
+        tbody.innerHTML = rows.map(r => {
+          const pctW = maxVal > 0 ? Math.max(3, (r.val / maxVal) * 100) : 0;
+          return `
+            <tr>
+              <td>${r.label}</td>
+              <td class="num">${fmtNum(r.val, 2)} ${unit}</td>
+              <td class="num">${r.diff === null ? '—' : (r.diff >= 0 ? '+' : '') + fmtNum(r.diff, 2)}</td>
+              <td class="num">${r.ratio.toFixed(2)}×</td>
+              <td><div class="bar-track"><div class="bar-fill" style="width:${pctW.toFixed(1)}%"></div></div></td>
+            </tr>
+          `;
+        }).join('');
+
+        const mdHeader = `| 年份 | 推算规模 (${unit || '数值'}) | 较上年增量 | 相对基期倍数 |\n| :--- | ---: | ---: | ---: |`;
+        const mdBody = rows.map(r =>
+          `| ${r.label} | ${fmtNum(r.val, 2)} | ${r.diff === null ? '—' : (r.diff >= 0 ? '+' : '') + fmtNum(r.diff, 2)} | ${r.ratio.toFixed(2)}× |`
+        ).join('\n');
+        lastMdTable = mdHeader + '\n' + mdBody;
+      }
+
+      y0El.addEventListener('input', syncYearsToN);
+      y1El.addEventListener('input', syncYearsToN);
+      [startEl, endEl, nEl, unitEl].forEach(el => el.addEventListener('input', calcCagr));
+
+      document.getElementById('preset-glp1').addEventListener('click', () => {
+        startEl.value = 360; endEl.value = 1300; y0El.value = 2023; y1El.value = 2030; nEl.value = 7; unitEl.value = '亿美元';
+        calcCagr();
+      });
+      document.getElementById('preset-adc').addEventListener('click', () => {
+        startEl.value = 104; endEl.value = 647; y0El.value = 2023; y1El.value = 2030; nEl.value = 7; unitEl.value = '亿美元';
+        calcCagr();
+      });
+
+      document.getElementById('copy-sentence').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastSentence, '写作表述已复制 ✓');
+      });
+      document.getElementById('copy-md-table').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastMdTable, 'Markdown 表格已复制 ✓');
+      });
+
+      // ---- 模式 2：预测终值 ----
+      function calcFuture() {
+        const s = parseFloat(document.getElementById('fut-start').value);
+        const r = parseFloat(document.getElementById('fut-rate').value) / 100;
+        const n = parseFloat(document.getElementById('fut-n').value);
+        const u = document.getElementById('fut-unit').value.trim();
+        if (!(s > 0 && Number.isFinite(r) && n >= 0 && 1 + r > 0)) {
+          document.getElementById('fut-res').textContent = '—';
+          return;
+        }
+        const val = s * Math.pow(1 + r, n);
+        const mult = val / s;
+        document.getElementById('fut-res').textContent = fmtNum(val, 2) + (u ? ' ' + u : '');
+        document.getElementById('fut-sub').textContent = `以 ${(r * 100).toFixed(2)}% 复合增长 ${n} 年`;
+        document.getElementById('fut-mult').textContent = mult.toFixed(2) + '×';
+        document.getElementById('fut-delta').textContent = (val - s >= 0 ? '+' : '') + fmtNum(val - s, 2) + (u ? ' ' + u : '');
+      }
+      ['fut-start', 'fut-rate', 'fut-n', 'fut-unit'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcFuture);
+      });
+
+      // ---- 模式 3：反推年数 ----
+      function calcYears() {
+        const s = parseFloat(document.getElementById('yr-start').value);
+        const t = parseFloat(document.getElementById('yr-target').value);
+        const r = parseFloat(document.getElementById('yr-rate').value) / 100;
+        const out = document.getElementById('yr-res');
+        if (!(s > 0 && t > 0 && r !== 0 && 1 + r > 0)) {
+          out.textContent = '—';
+          return;
+        }
+        const yrs = Math.log(t / s) / Math.log(1 + r);
+        if (yrs < 0) {
+          out.textContent = '方向相反';
+          document.getElementById('yr-sub').textContent = '按当前增长率符号无法达到目标值';
+        } else {
+          out.textContent = yrs.toFixed(2) + ' 年';
+          const totalMonths = Math.round(yrs * 12);
+          const yInt = Math.floor(totalMonths / 12);
+          const mInt = totalMonths % 12;
+          document.getElementById('yr-sub').textContent = `约 ${yInt} 年 ${mInt} 个月（目标为初始值的 ${(t / s).toFixed(2)} 倍）`;
+        }
+      }
+      ['yr-start', 'yr-target', 'yr-rate'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcYears);
+      });
+
+      // ---- 模式 4：YoY 速算 ----
+      function calcYoY() {
+        const p = parseFloat(document.getElementById('yoy-prev').value);
+        const c = parseFloat(document.getElementById('yoy-curr').value);
+        const u = document.getElementById('yoy-unit').value.trim();
+        if (!(Number.isFinite(p) && p !== 0 && Number.isFinite(c))) {
+          document.getElementById('yoy-pct').textContent = '—';
+          document.getElementById('yoy-diff').textContent = '—';
+          document.getElementById('yoy-sentence').textContent = '—';
+          return;
+        }
+        const diff = c - p;
+        const pct = diff / Math.abs(p);
+        document.getElementById('yoy-pct').textContent = fmtPct(pct, 2);
+        document.getElementById('yoy-diff').textContent = (diff >= 0 ? '+' : '') + fmtNum(diff, 2) + (u ? ' ' + u : '');
+        const verb = diff >= 0 ? '同比增长' : '同比下降';
+        document.getElementById('yoy-sentence').textContent =
+          `本期录得 ${fmtNum(c, 2)} ${u}，较基期（${fmtNum(p, 2)} ${u}）${verb} ${Math.abs(pct * 100).toFixed(2)}%（${diff >= 0 ? '+' : ''}${fmtNum(diff, 2)} ${u}）。`;
+      }
+      ['yoy-prev', 'yoy-curr', 'yoy-unit'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcYoY);
+      });
+
+      calcCagr();
+      calcFuture();
+      calcYears();
+      calcYoY();
+    })();
+  </script>
+</body>
+</html>

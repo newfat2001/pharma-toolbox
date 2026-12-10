@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="patent">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>医药专利期 &amp; 独占期推算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .tl-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .tl-label {
+      width: 145px;
+      flex-shrink: 0;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .tl-track {
+      flex: 1;
+      height: 16px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      overflow: hidden;
+      position: relative;
+    }
+    .tl-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+    }
+    .tl-date {
+      width: 94px;
+      flex-shrink: 0;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>📜 医药专利期 &amp; 独占期推算</h1>
+        <p>根据申请日与获批上市日推算 20 年基础到期日、PTA 与 PTE（自动校验“最长 5 年 + 上市后不超 14 年”法规双上限），附中美欧新药独占期速查表。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="calc">专利到期日 &amp; PTE 推算</button>
+      <button type="button" class="tab-btn" data-tab="ref">中美欧市场/数据独占期速查表</button>
+    </div>
+
+    <!-- Tab 1: 专利期推算 -->
+    <section class="mode-panel active" id="panel-calc">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>输入关键时间节点</span>
+            <div class="btn-row">
+              <button type="button" class="chip pat-preset" data-file="2006-03-20" data-app="2017-12-05" data-pta="0" data-pte="5" data-ped="0">示例：长周期重磅药</button>
+              <button type="button" class="chip pat-preset" data-file="2015-07-10" data-app="2023-05-15" data-pta="240" data-pte="5" data-ped="1">示例：含 PTA + 儿科</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>专利实际申请日（PCT/本土）</label>
+              <input type="date" class="input mono" id="pat-file" value="2013-06-15">
+            </div>
+            <div class="field">
+              <label>药品首次获批上市日</label>
+              <input type="date" class="input mono" id="pat-app" value="2021-11-20">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>专利局审评延迟 PTA (天) <span class="field-hint">仅美国常见，中国填 0</span></label>
+              <input type="number" min="0" max="3000" step="1" class="input mono" id="pat-pta" value="0">
+            </div>
+            <div class="field">
+              <label>申请补偿 PTE / 药品专利补偿 (年) <span class="field-hint">法定上限 5 年</span></label>
+              <input type="number" min="0" max="10" step="0.1" class="input mono" id="pat-pte" value="5">
+            </div>
+          </div>
+
+          <div class="field">
+            <label style="justify-content:flex-start;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="pat-ped"> 叠加美国儿科独占期延长（Pediatric Exclusivity, +6 个月）
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>推算结果与法规校验</span>
+            <span class="badge badge-accent" id="pat-cap-badge">—</span>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">最终有效到期日 (LOE 参考)</span>
+              <span class="stat-value" style="font-size:21px;" id="pat-final">—</span>
+              <span class="stat-sub" id="pat-remain">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">20 年基础到期日（含 PTA）</span>
+              <span class="stat-value" style="font-size:21px;" id="pat-base">—</span>
+              <span class="stat-sub" id="pat-post-app">上市后剩余保护期: —</span>
+            </div>
+          </div>
+
+          <div class="callout" style="margin-bottom:12px;">
+            <span id="pat-explain">—</span>
+          </div>
+
+          <div class="timeline" id="pat-timeline"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 独占期速查表 -->
+    <section class="mode-panel" id="panel-ref">
+      <div class="card">
+        <div class="card-title"><span>FDA / EMA / NMPA 药品数据与市场独占期核心规则速查</span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>保护类型</th>
+                <th>美国 (FDA)</th>
+                <th>欧盟 (EMA)</th>
+                <th>中国 (NMPA / 专利法)</th>
+                <th>写作要点提示</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>化药新分子实体 (NCE)</strong></td>
+                <td class="mono">5 年</td>
+                <td class="mono">8+2(+1) 年</td>
+                <td class="mono">6 年（拟定/试验数据保护）</td>
+                <td>欧盟 8 年数据独占 + 2 年市场独占，新增显著获益适应症可再 +1 年</td>
+              </tr>
+              <tr>
+                <td><strong>创新生物药 (BLA)</strong></td>
+                <td class="mono">12 年</td>
+                <td class="mono">8+2(+1) 年</td>
+                <td class="mono">按法规/专利保护</td>
+                <td>美国生物类似药（Biosimilar）在原研获批 12 年内不得获批上市</td>
+              </tr>
+              <tr>
+                <td><strong>孤儿药独占期 (ODE)</strong></td>
+                <td class="mono">7 年</td>
+                <td class="mono">10 年（儿科+2）</td>
+                <td class="mono">≤7 年（法规征求意见）</td>
+                <td>针对同一适应症限制同机制竞品获批，除非证明具有临床优效性</td>
+              </tr>
+              <tr>
+                <td><strong>药品专利期限补偿 (PTE)</strong></td>
+                <td class="mono">≤5 年 &amp; 上市后≤14 年</td>
+                <td class="mono">SPC ≤5 年 &amp; 上市后≤15 年</td>
+                <td class="mono">≤5 年 &amp; 上市后≤14 年</td>
+                <td>中国新专利法第 42 条第 3 款自 2021 年 6 月生效，仅针对新药核心专利</td>
+              </tr>
+              <tr>
+                <td><strong>新适应症 / 新剂型</strong></td>
+                <td class="mono">3 年</td>
+                <td class="mono">+1 年</td>
+                <td class="mono">—</td>
+                <td>需基于新的关键性临床研究数据支持</td>
+              </tr>
+              <tr>
+                <td><strong>儿科延长 (Pediatric)</strong></td>
+                <td class="mono">+6 个月</td>
+                <td class="mono">+6 个月 (SPC)</td>
+                <td class="mono">—</td>
+                <td>在现有所有专利和独占期末尾统一附加 6 个月</td>
+              </tr>
+              <tr>
+                <td><strong>首仿药独占期</strong></td>
+                <td class="mono">180 天 (PIV 首挑)</td>
+                <td class="mono">—</td>
+                <td class="mono">12 个月</td>
+                <td>中国针对首个挑战专利成功并首个获批上市的化学仿制药给予 12 个月独占</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;font-size:12.5px;color:var(--text-muted);">
+          注：各国医药监管与专利细则存在个案差异（如终端放弃 Terminal Disclaimer、欧盟新医药立法改革动向、中国试验数据保护实施细则），本工具用于行业分析与立项初算参考，具体法律结论请以专业专利代理师检索为准。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      const DAY_MS = 86400000;
+      const fmtDate = d => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${dd}`;
+      };
+      const addYears = (d, yrs) => {
+        const out = new Date(d.getTime());
+        const whole = Math.floor(yrs);
+        const remDays = Math.round((yrs - whole) * 365.25);
+        out.setFullYear(out.getFullYear() + whole);
+        out.setDate(out.getDate() + remDays);
+        return out;
+      };
+      const addDays = (d, days) => new Date(d.getTime() + days * DAY_MS);
+      const addMonths = (d, months) => {
+        const out = new Date(d.getTime());
+        out.setMonth(out.getMonth() + months);
+        return out;
+      };
+
+      function calcPatent() {
+        const fileStr = document.getElementById('pat-file').value;
+        const appStr = document.getElementById('pat-app').value;
+        if (!fileStr || !appStr) return;
+
+        const dFile = new Date(fileStr + 'T00:00:00');
+        const dApp = new Date(appStr + 'T00:00:00');
+        const ptaDays = Math.max(0, parseInt(document.getElementById('pat-pta').value, 10) || 0);
+        const reqPteYrs = Math.max(0, parseFloat(document.getElementById('pat-pte').value) || 0);
+        const hasPed = document.getElementById('pat-ped').checked;
+
+        // 20 年基础 + PTA
+        const dBase20 = addYears(dFile, 20);
+        const dWithPta = addDays(dBase20, ptaDays);
+
+        // PTE 双上限校验：1) 单项不超过 5 年；2) 延长后不得超过获批上市日起 14 年
+        const maxBy5Yr = addYears(dWithPta, Math.min(5, reqPteYrs));
+        const maxBy14Yr = addYears(dApp, 14);
+        let dAfterPte = maxBy5Yr;
+        let capMsg = '未触发法规裁切';
+        let capClass = 'badge-green';
+
+        if (reqPteYrs > 5) {
+          capMsg = '已触发 5 年上限';
+          capClass = 'badge-amber';
+        }
+        if (dWithPta >= maxBy14Yr) {
+          dAfterPte = dWithPta;
+          capMsg = '剩余已超 14 年（PTE=0）';
+          capClass = 'badge-amber';
+        } else if (maxBy5Yr > maxBy14Yr) {
+          dAfterPte = maxBy14Yr;
+          capMsg = '已触发上市后 14 年上限';
+          capClass = 'badge-amber';
+        }
+
+        const actualPteDays = Math.max(0, Math.round((dAfterPte - dWithPta) / DAY_MS));
+        const actualPteYrs = actualPteDays / 365.25;
+
+        const dFinal = hasPed ? addMonths(dAfterPte, 6) : dAfterPte;
+        const postAppYrs = (dFinal - dApp) / (365.25 * DAY_MS);
+        const remainYrs = (dFinal - new Date()) / (365.25 * DAY_MS);
+
+        const badge = document.getElementById('pat-cap-badge');
+        badge.textContent = capMsg;
+        badge.className = 'badge ' + capClass;
+
+        document.getElementById('pat-base').textContent = fmtDate(dWithPta);
+        document.getElementById('pat-final').textContent = fmtDate(dFinal);
+        document.getElementById('pat-post-app').textContent = `获批后实际享有专利保护约 ${Math.max(0, postAppYrs).toFixed(1)} 年`;
+        document.getElementById('pat-remain').textContent = remainYrs >= 0
+          ? `距今还有约 ${remainYrs.toFixed(1)} 年到期`
+          : `已于约 ${Math.abs(remainYrs).toFixed(1)} 年前到期`;
+
+        document.getElementById('pat-explain').textContent =
+          `自申请日 ${fmtDate(dFile)} 起 20 年基础期至 ${fmtDate(dBase20)}` +
+          (ptaDays > 0 ? `，加 PTA ${ptaDays} 天至 ${fmtDate(dWithPta)}` : '') +
+          `；按“≤5 年且上市后总期 ≤14 年”校核，实际获批 PTE 约 ${actualPteYrs.toFixed(2)} 年（${actualPteDays} 天）至 ${fmtDate(dAfterPte)}` +
+          (hasPed ? `，叠加 6 个月儿科独占期至 ${fmtDate(dFinal)}。` : '。');
+
+        // 简易时间轴
+        const minT = dFile.getTime();
+        const maxT = Math.max(dFinal.getTime(), dWithPta.getTime(), dApp.getTime()) + 180 * DAY_MS;
+        const pct = t => Math.max(0, Math.min(100, ((t - minT) / (maxT - minT)) * 100));
+
+        const items = [
+          { label: '研发 / 审评周期', start: minT, end: Math.max(minT, dApp.getTime()), date: fmtDate(dApp), color: '#64748b' },
+          { label: '20 年基础 + PTA', start: minT, end: dWithPta.getTime(), date: fmtDate(dWithPta), color: '#0284c7' },
+          { label: 'PTE 补偿延长期', start: dWithPta.getTime(), end: dAfterPte.getTime(), date: fmtDate(dAfterPte), color: '#0f766e' }
+        ];
+        if (hasPed) {
+          items.push({ label: '儿科独占期 (+6m)', start: dAfterPte.getTime(), end: dFinal.getTime(), date: fmtDate(dFinal), color: '#7c3aed' });
+        }
+
+        document.getElementById('pat-timeline').innerHTML = items.map(it => {
+          const left = pct(it.start);
+          const width = Math.max(1.5, pct(it.end) - left);
+          return `
+            <div class="tl-row">
+              <span class="tl-label">${it.label}</span>
+              <div class="tl-track"><div class="tl-bar" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%;background:${it.color};"></div></div>
+              <span class="tl-date">${it.date}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      ['pat-file', 'pat-app', 'pat-pta', 'pat-pte', 'pat-ped'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcPatent);
+        document.getElementById(id).addEventListener('change', calcPatent);
+      });
+      document.querySelectorAll('.pat-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('pat-file').value = btn.dataset.file;
+          document.getElementById('pat-app').value = btn.dataset.app;
+          document.getElementById('pat-pta').value = btn.dataset.pta;
+          document.getElementById('pat-pte').value = btn.dataset.pte;
+          document.getElementById('pat-ped').checked = btn.dataset.ped === '1';
+          calcPatent();
+        });
+      });
+
+      calcPatent();
+    })();
+  </script>
+</body>
+</html>

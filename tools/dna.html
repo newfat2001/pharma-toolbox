@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="dna">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>核酸序列 &amp; 引物工具箱 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .seq-box {
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+      word-break: break-all;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+    .frame-row {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 10px;
+    }
+    .frame-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .frame-seq {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+      word-break: break-all;
+    }
+    .aa-met {
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 700;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    .aa-stop {
+      background: var(--red-soft);
+      color: var(--red);
+      font-weight: 700;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    .gc-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🧪 核酸序列 &amp; 引物工具箱</h1>
+        <p>DNA / RNA 反向互补与转录互转、GC 含量与引物 Tₘ 估算、六框翻译成蛋白质，并可一键带入多肽工作台计算分子量与 pI。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>输入 DNA / RNA 序列（5' → 3'，自动清理空白与 FASTA 头）</span>
+        <div class="btn-row">
+          <button type="button" class="chip dna-preset" data-seq="ATGCATGCCGAAGGGACCTTTACCAGTGATGTAAGTTCTTATTTGGAAGGCCAAGCTGCCAAGGAATTCATTGCTTGGCTGGTGAAAGGCCGAGGATAA">GLP-1 编码 DNA</button>
+          <button type="button" class="chip dna-preset" data-seq="GCTAGCATGCTAGCTAGCTA">20 nt 引物示例</button>
+          <button type="button" class="chip dna-preset" data-seq="AUGGCCAUGGCGCCCAGAACUGAGAUCAAUAGUACCCGUAUUAACGGGUGA">mRNA 序列示例</button>
+          <button type="button" class="btn btn-sm" id="btn-dna-clear">清空</button>
+        </div>
+      </div>
+      <textarea id="dna-input" class="textarea mono" placeholder="粘贴 DNA (A/T/G/C) 或 RNA (A/U/G/C) 序列..."></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:13px;color:var(--text-secondary);">
+        <label style="display:inline-flex;align-items:center;gap:6px;">
+          盐离子 [Na⁺] 浓度 (mM)：
+          <input type="number" id="dna-na" value="50" min="1" max="1000" class="input mono" style="width:76px;padding:4px 8px;">
+        </label>
+        <span id="dna-type-badge" class="badge badge-blue">DNA</span>
+        <span id="dna-warn" style="color:var(--amber);"></span>
+      </div>
+    </div>
+
+    <!-- 关键理化与引物指标 -->
+    <div class="card">
+      <div class="card-title"><span>序列组成 &amp; 引物参数</span></div>
+      <div class="grid-4" style="margin-bottom:10px;">
+        <div class="stat-box highlight">
+          <span class="stat-label">长度 / GC 含量</span>
+          <span class="stat-value" id="dna-len-gc">—</span>
+          <span class="stat-sub" id="dna-base-cnt">—</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">基础 Tₘ（50 mM Na⁺）</span>
+          <span class="stat-value" id="dna-tm-basic">—</span>
+          <span class="stat-sub" id="dna-tm-salt">盐校正 Tₘ: —</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">单链分子量 (ssMW)</span>
+          <span class="stat-value" id="dna-ssmw">—</span>
+          <span class="stat-sub">Da (5'-OH 未磷酸化)</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">双链 DNA 分子量 (dsMW)</span>
+          <span class="stat-value" id="dna-dsmw">—</span>
+          <span class="stat-sub">Da (估算)</span>
+        </div>
+      </div>
+      <div class="gc-bar" id="dna-gc-bar"></div>
+    </div>
+
+    <!-- 反向互补与转录 -->
+    <div class="grid-2" style="margin-top:18px;">
+      <div class="card">
+        <div class="card-title">
+          <span>反向互补链 (Reverse Complement, 5'→3')</span>
+          <button type="button" class="btn btn-soft btn-sm" id="copy-rc">复制</button>
+        </div>
+        <div class="seq-box" id="out-rc">—</div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span id="title-trans">转录为 RNA (T → U)</span>
+          <button type="button" class="btn btn-sm" id="copy-trans">复制</button>
+        </div>
+        <div class="seq-box" id="out-trans">—</div>
+      </div>
+    </div>
+
+    <!-- 六框翻译 -->
+    <div class="card" style="margin-top:18px;">
+      <div class="card-title">
+        <span>六框翻译（绿色 M = 起始密码子 · 红色 * = 终止密码子）</span>
+        <span style="font-size:12.5px;font-weight:400;color:var(--text-muted);">点击右侧按钮可将最长连续编码肽段一键送入多肽工作台</span>
+      </div>
+      <div id="frames-wrap"></div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      const CODON = {
+        TTT:'F', TTC:'F', TTA:'L', TTG:'L', CTT:'L', CTC:'L', CTA:'L', CTG:'L',
+        ATT:'I', ATC:'I', ATA:'I', ATG:'M', GTT:'V', GTC:'V', GTA:'V', GTG:'V',
+        TCT:'S', TCC:'S', TCA:'S', TCG:'S', CCT:'P', CCC:'P', CCA:'P', CCG:'P',
+        ACT:'T', ACC:'T', ACA:'T', ACG:'T', GCT:'A', GCC:'A', GCA:'A', GCG:'A',
+        TAT:'Y', TAC:'Y', TAA:'*', TAG:'*', CAT:'H', CAC:'H', CAA:'Q', CAG:'Q',
+        AAT:'N', AAC:'N', AAA:'K', AAG:'K', GAT:'D', GAC:'D', GAA:'E', GAG:'E',
+        TGT:'C', TGC:'C', TGA:'*', TGG:'W', CGT:'R', CGC:'R', CGA:'R', CGG:'R',
+        AGT:'S', AGC:'S', AGA:'R', AGG:'R', GGT:'G', GGC:'G', GGA:'G', GGG:'G'
+      };
+      const COMP_DNA = { A:'T', T:'A', G:'C', C:'G', R:'Y', Y:'R', S:'S', W:'W', K:'M', M:'K', B:'V', V:'B', D:'H', H:'D', N:'N' };
+      const COMP_RNA = { A:'U', U:'A', G:'C', C:'G', R:'Y', Y:'R', S:'S', W:'W', K:'M', M:'K', B:'V', V:'B', D:'H', H:'D', N:'N' };
+
+      function revComp(seq, isRna) {
+        const map = isRna ? COMP_RNA : COMP_DNA;
+        let out = '';
+        for (let i = seq.length - 1; i >= 0; i--) {
+          out += map[seq[i]] || 'N';
+        }
+        return out;
+      }
+
+      function translateDNA(dna, offset) {
+        let prot = '';
+        for (let i = offset; i + 2 < dna.length; i += 3) {
+          const c = dna.slice(i, i + 3);
+          prot += CODON[c] || 'X';
+        }
+        return prot;
+      }
+
+      function pickLongestPeptide(prot) {
+        // 优先取最长的 M...* 或 M... 片段；若没有 M 则取最长无 * 片段
+        const mMatches = prot.match(/M[^*]*/g);
+        if (mMatches && mMatches.length) {
+          return mMatches.sort((a, b) => b.length - a.length)[0].replace(/X/g, '');
+        }
+        const parts = prot.split('*').filter(Boolean);
+        if (!parts.length) return '';
+        return parts.sort((a, b) => b.length - a.length)[0].replace(/X/g, '');
+      }
+
+      function highlightProt(prot) {
+        return prot.split('').map(ch => {
+          if (ch === 'M') return '<span class="aa-met">M</span>';
+          if (ch === '*') return '<span class="aa-stop">*</span>';
+          return ch;
+        }).join('');
+      }
+
+      const inputEl = document.getElementById('dna-input');
+      const naEl = document.getElementById('dna-na');
+      let rcStr = '', transStr = '';
+
+      function update() {
+        const raw = inputEl.value.split(/\r?\n/).filter(l => !l.trim().startsWith('>')).join('');
+        const cleaned = raw.replace(/[^A-Za-z]/g, '').toUpperCase();
+        const isRna = cleaned.includes('U') && !cleaned.includes('T');
+        const validSet = isRna ? /[AUGCRYSWKMBDHVN]/g : /[ATGCRYSWKMBDHVN]/g;
+        const seq = (cleaned.match(validSet) || []).join('');
+        const ignoredCnt = cleaned.length - seq.length;
+
+        document.getElementById('dna-type-badge').textContent = isRna ? 'RNA 序列' : 'DNA 序列';
+        document.getElementById('dna-warn').textContent = ignoredCnt > 0 ? `已忽略 ${ignoredCnt} 个非核酸字符` : '';
+
+        if (!seq.length) {
+          ['dna-len-gc', 'dna-tm-basic', 'dna-ssmw', 'dna-dsmw', 'out-rc', 'out-trans'].forEach(id => {
+            document.getElementById(id).textContent = '—';
+          });
+          document.getElementById('dna-base-cnt').textContent = '—';
+          document.getElementById('dna-tm-salt').textContent = '盐校正 Tₘ: —';
+          document.getElementById('dna-gc-bar').innerHTML = '';
+          document.getElementById('frames-wrap').innerHTML = '<div style="color:var(--text-muted);font-size:13.5px;">请输入至少 3 个碱基查看六框翻译。</div>';
+          return;
+        }
+
+        const dnaSeq = seq.replace(/U/g, 'T');
+        const n = seq.length;
+        const cntA = (dnaSeq.match(/A/g) || []).length;
+        const cntT = (dnaSeq.match(/T/g) || []).length;
+        const cntG = (dnaSeq.match(/G/g) || []).length;
+        const cntC = (dnaSeq.match(/C/g) || []).length;
+        const gcPct = ((cntG + cntC) / n) * 100;
+
+        document.getElementById('dna-len-gc').textContent = `${n} nt · ${gcPct.toFixed(1)}%`;
+        document.getElementById('dna-base-cnt').textContent = `A:${cntA}  ${isRna ? 'U' : 'T'}:${cntT}  G:${cntG}  C:${cntC}`;
+
+        // Tm 计算
+        const naM = Math.max(1e-4, (parseFloat(naEl.value) || 50) / 1000);
+        const tmBasic = n <= 13
+          ? 2 * (cntA + cntT) + 4 * (cntG + cntC)
+          : 64.9 + 41 * (cntG + cntC - 16.4) / n;
+        const tmSalt = 81.5 + 16.6 * Math.log10(naM) + 0.41 * gcPct - 675 / n;
+
+        document.getElementById('dna-tm-basic').textContent = tmBasic.toFixed(1) + ' °C';
+        document.getElementById('dna-tm-salt').textContent = `盐校正 (${naEl.value} mM Na⁺): ${tmSalt.toFixed(1)} °C`;
+
+        // 分子量
+        const ssMw = isRna
+          ? cntA * 329.21 + cntT * 306.17 + cntG * 345.21 + cntC * 305.18 - 61.96
+          : cntA * 313.21 + cntT * 304.20 + cntG * 329.21 + cntC * 289.18 - 61.96;
+        const dsMw = n * 617.96 + 36.04;
+        document.getElementById('dna-ssmw').textContent = Math.max(0, ssMw).toFixed(1);
+        document.getElementById('dna-dsmw').textContent = dsMw.toFixed(1);
+
+        // 碱基组成条
+        document.getElementById('dna-gc-bar').innerHTML = [
+          { w: (cntA / n) * 100, c: '#10b981', t: `A ${((cntA / n) * 100).toFixed(1)}%` },
+          { w: (cntT / n) * 100, c: '#f59e0b', t: `${isRna ? 'U' : 'T'} ${((cntT / n) * 100).toFixed(1)}%` },
+          { w: (cntG / n) * 100, c: '#3b82f6', t: `G ${((cntG / n) * 100).toFixed(1)}%` },
+          { w: (cntC / n) * 100, c: '#8b5cf6', t: `C ${((cntC / n) * 100).toFixed(1)}%` }
+        ].map(b => b.w > 0 ? `<div style="width:${b.w}%;background:${b.c};" title="${b.t}"></div>` : '').join('');
+
+        // 反向互补 & 转录互转
+        rcStr = revComp(seq, isRna);
+        transStr = isRna ? dnaSeq : seq.replace(/T/g, 'U');
+        document.getElementById('out-rc').textContent = rcStr;
+        document.getElementById('title-trans').textContent = isRna ? '逆转录为 DNA (U → T)' : '转录为 RNA (T → U)';
+        document.getElementById('out-trans').textContent = transStr;
+
+        // 六框翻译
+        const rcDna = revComp(dnaSeq, false);
+        const frames = [
+          { label: "5'→3' Frame +1", prot: translateDNA(dnaSeq, 0) },
+          { label: "5'→3' Frame +2", prot: translateDNA(dnaSeq, 1) },
+          { label: "5'→3' Frame +3", prot: translateDNA(dnaSeq, 2) },
+          { label: "3'→5' Frame -1", prot: translateDNA(rcDna, 0) },
+          { label: "3'→5' Frame -2", prot: translateDNA(rcDna, 1) },
+          { label: "3'→5' Frame -3", prot: translateDNA(rcDna, 2) }
+        ];
+
+        document.getElementById('frames-wrap').innerHTML = frames.map((f, idx) => {
+          const bestPep = pickLongestPeptide(f.prot);
+          const stopCnt = (f.prot.match(/\*/g) || []).length;
+          return `
+            <div class="frame-row">
+              <div class="frame-head">
+                <div>
+                  <strong>${f.label}</strong>
+                  <span style="margin-left:8px;color:var(--text-muted);font-size:12px;">${f.prot.length} aa · ${stopCnt} 个终止密码子</span>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-sm copy-frame" data-prot="${f.prot}">复制框</button>
+                  ${bestPep.length >= 3 ? `<a class="btn btn-soft btn-sm" href="peptide.html?seq=${encodeURIComponent(bestPep)}">带入多肽页 (${bestPep.length} aa) →</a>` : ''}
+                </div>
+              </div>
+              <div class="frame-seq">${f.prot ? highlightProt(f.prot) : '—'}</div>
+            </div>
+          `;
+        }).join('');
+
+        document.querySelectorAll('.copy-frame').forEach(btn => {
+          btn.addEventListener('click', () => window.PharmaDesk.copyText(btn.dataset.prot, '翻译序列已复制 ✓'));
+        });
+      }
+
+      inputEl.addEventListener('input', update);
+      naEl.addEventListener('input', update);
+      document.querySelectorAll('.dna-preset').forEach(btn => {
+        btn.addEventListener('click', () => { inputEl.value = btn.dataset.seq; update(); });
+      });
+      document.getElementById('btn-dna-clear').addEventListener('click', () => { inputEl.value = ''; update(); });
+      document.getElementById('copy-rc').addEventListener('click', () => window.PharmaDesk.copyText(rcStr, '反向互补链已复制 ✓'));
+      document.getElementById('copy-trans').addEventListener('click', () => window.PharmaDesk.copyText(transStr, '已复制 ✓'));
+
+      inputEl.value = 'ATGCATGCCGAAGGGACCTTTACCAGTGATGTAAGTTCTTATTTGGAAGGCCAAGCTGCCAAGGAATTCATTGCTTGGCTGGTGAAAGGCCGAGGATAA';
+      update();
+    })();
+  </script>
+</body>
+</html>

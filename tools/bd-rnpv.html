@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="bd-rnpv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BD 交易 &amp; 管线 rNPV 估值 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .sentence-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      line-height: 1.75;
+    }
+    .sens-cell-center {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .deal-bar {
+      display: flex;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      margin: 10px 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>💼 BD 交易 &amp; 管线 rNPV 估值</h1>
+        <p>创新药管线风险调整净现值（rNPV）快速测算与 WACC × 峰值敏感性矩阵；BD 首付款/里程碑结构分析与规范中文写作文案生成。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="rnpv">管线 rNPV 估值速算</button>
+      <button type="button" class="tab-btn" data-tab="bd">BD 交易金额 &amp; 规范文案</button>
+    </div>
+
+    <!-- Tab 1: rNPV 估值 -->
+    <section class="mode-panel active" id="panel-rnpv">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>管线核心假设参数</span>
+            <div class="btn-row">
+              <button type="button" class="chip rnpv-preset" data-stage="p1" data-loa="10" data-yrs="6" data-peak="12" data-margin="28" data-wacc="11" data-rd="2.2">I 期 FIC 肿瘤药</button>
+              <button type="button" class="chip rnpv-preset" data-stage="p2" data-loa="22" data-yrs="4" data-peak="20" data-margin="32" data-wacc="10" data-rd="1.8">II 期重磅 ADC</button>
+              <button type="button" class="chip rnpv-preset" data-stage="p3" data-loa="55" data-yrs="2" data-peak="15" data-margin="30" data-wacc="9" data-rd="1.0">III 期成熟管线</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>当前研发阶段 <span class="field-hint">切换自动填参考 LOA</span></label>
+              <select class="select" id="r-stage">
+                <option value="pre">临床前 (Preclinical, ~5%)</option>
+                <option value="p1">I 期临床 (Phase I, ~10%)</option>
+                <option value="p2" selected>II 期临床 (Phase II, ~20%)</option>
+                <option value="p3">III 期临床 (Phase III, ~55%)</option>
+                <option value="nda">NDA / BLA 申报 (~85%)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>综合上市成功概率 LOA (%)</label>
+              <input type="number" step="0.5" min="1" max="100" class="input mono" id="r-loa" value="20">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>距获批上市年数 (年)</label>
+              <input type="number" step="0.5" min="0" max="15" class="input mono" id="r-yrs" value="4">
+            </div>
+            <div class="field">
+              <label>上市后商业化周期 (年) <span class="field-hint">至专利悬崖 LOE</span></label>
+              <input type="number" step="1" min="3" max="20" class="input mono" id="r-comm" value="10">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>峰值年销售额 Peak Sales (亿美元)</label>
+              <input type="number" step="any" min="0.1" class="input mono" id="r-peak" value="15">
+            </div>
+            <div class="field">
+              <label>净利率 / 分成率 Margin (%) <span class="field-hint">自营 ~25-35%，纯分成 ~10-15%</span></label>
+              <input type="number" step="1" min="1" max="80" class="input mono" id="r-margin" value="30">
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label>折现率 WACC (%)</label>
+              <input type="number" step="0.5" min="3" max="25" class="input mono" id="r-wacc" value="10">
+            </div>
+            <div class="field">
+              <label>剩余研发投入 (亿美元)</label>
+              <input type="number" step="0.1" min="0" class="input mono" id="r-rd" value="1.5">
+            </div>
+            <div class="field">
+              <label>美元兑人民币汇率</label>
+              <input type="number" step="0.01" min="1" class="input mono" id="r-fx" value="7.20">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>估值结果 &amp; 敏感性分析</span>
+            <span class="badge badge-accent">4 年达峰爬坡模型</span>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">风险调整净现值 (rNPV)</span>
+              <span class="stat-value" id="r-out-usd">—</span>
+              <span class="stat-sub" id="r-out-rmb">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">风险调整峰值销售额</span>
+              <span class="stat-value" id="r-adj-peak">—</span>
+              <span class="stat-sub" id="r-pv-split">—</span>
+            </div>
+          </div>
+
+          <div class="callout" style="margin-bottom:14px;">
+            <span id="r-note">商业化爬坡假设：上市第 1~4 年分别达峰值的 20% / 45% / 75% / 95%，之后维持峰值至独占期结束（LOE）。</span>
+          </div>
+
+          <div class="card-title" style="font-size:13.5px;margin-bottom:8px;">
+            <span>敏感性矩阵：rNPV（亿美元）随 WACC 与峰值销售变化</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>WACC \ Peak Sales</th>
+                  <th class="num" id="sens-h0">—</th>
+                  <th class="num" id="sens-h1">—</th>
+                  <th class="num" id="sens-h2">—</th>
+                </tr>
+              </thead>
+              <tbody id="sens-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: BD 交易金额与规范文案 -->
+    <section class="mode-panel" id="panel-bd">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>BD License-out / 交易条款录入</span>
+            <div class="btn-row">
+              <button type="button" class="chip bd-preset" data-up="1.5" data-dev="4.5" data-com="8.0" data-cur="USD" data-roy="高个位数至双位数">示例：14 亿美元出海</button>
+              <button type="button" class="chip bd-preset" data-up="0.6" data-dev="2.4" data-com="5.0" data-cur="USD" data-roy="中个位数至低双位数">示例：8 亿美元早期授权</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>计价货币</label>
+              <select class="select" id="bd-cur">
+                <option value="USD" selected>美元 (亿美元)</option>
+                <option value="RMB">人民币 (亿元)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>美元兑人民币汇率 (USD/CNY)</label>
+              <input type="number" step="0.01" class="input mono" id="bd-fx" value="7.20">
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label>首付款 Upfront</label>
+              <input type="number" step="any" min="0" class="input mono" id="bd-up" value="1.5">
+            </div>
+            <div class="field">
+              <label>研发/监管里程碑</label>
+              <input type="number" step="any" min="0" class="input mono" id="bd-dev" value="4.5">
+            </div>
+            <div class="field">
+              <label>商业化销售里程碑</label>
+              <input type="number" step="any" min="0" class="input mono" id="bd-com" value="8.0">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>销售特许权使用费（Royalty 梯度描述）</label>
+            <input type="text" class="input" id="bd-roy" value="高个位数至双位数" placeholder="如 高个位数至低双位数 / 8%–15%">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>交易结构与规范写作文案</span>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-copy-bd">复制文案</button>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">总交易金额 (Total Deal Value)</span>
+              <span class="stat-value" id="bd-total-main">—</span>
+              <span class="stat-sub" id="bd-total-alt">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">首付款占比 (Upfront %)</span>
+              <span class="stat-value" id="bd-up-pct">—</span>
+              <span class="stat-sub" id="bd-up-rmb">—</span>
+            </div>
+          </div>
+
+          <div class="deal-bar" id="bd-bar"></div>
+          <div id="bd-legend" style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">—</div>
+
+          <div class="field">
+            <label>可直接粘贴至新闻稿 / 行业研报的规范中文表述</label>
+            <div class="sentence-box" id="bd-sentence">—</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      const STAGE_DEFAULTS = {
+        pre: { loa: 5, yrs: 7 },
+        p1:  { loa: 10, yrs: 6 },
+        p2:  { loa: 20, yrs: 4 },
+        p3:  { loa: 55, yrs: 2 },
+        nda: { loa: 85, yrs: 1 }
+      };
+
+      function computeRNPV(loa, yrsToLaunch, commYears, peakSales, margin, wacc, rdCost) {
+        const ramp = [0.20, 0.45, 0.75, 0.95];
+        let pvComm = 0;
+        for (let t = 1; t <= commYears; t++) {
+          const factor = t <= ramp.length ? ramp[t - 1] : 1.0;
+          const cf = peakSales * factor * margin;
+          pvComm += cf / Math.pow(1 + wacc, yrsToLaunch + t);
+        }
+        const riskAdjComm = pvComm * loa;
+
+        // 剩余研发成本按平均分布在上市前各年折现，并以 sqrt(LOA) 近似分期投入的期望发生概率
+        const rdProb = Math.min(1, Math.max(loa, Math.sqrt(loa)));
+        const pvRd = yrsToLaunch > 0
+          ? (rdCost * rdProb) / Math.pow(1 + wacc, yrsToLaunch / 2)
+          : rdCost;
+
+        return {
+          rnpv: riskAdjComm - pvRd,
+          pvComm: riskAdjComm,
+          pvRd
+        };
+      }
+
+      function updateRNPV() {
+        const loa = Math.min(100, Math.max(0.1, parseFloat(document.getElementById('r-loa').value) || 0)) / 100;
+        const yrs = Math.max(0, parseFloat(document.getElementById('r-yrs').value) || 0);
+        const comm = Math.max(1, parseInt(document.getElementById('r-comm').value, 10) || 10);
+        const peak = Math.max(0, parseFloat(document.getElementById('r-peak').value) || 0);
+        const margin = Math.max(0, parseFloat(document.getElementById('r-margin').value) || 0) / 100;
+        const wacc = Math.max(0.01, (parseFloat(document.getElementById('r-wacc').value) || 10) / 100);
+        const rd = Math.max(0, parseFloat(document.getElementById('r-rd').value) || 0);
+        const fx = parseFloat(document.getElementById('r-fx').value) || 7.2;
+
+        const base = computeRNPV(loa, yrs, comm, peak, margin, wacc, rd);
+        document.getElementById('r-out-usd').textContent = `${base.rnpv >= 0 ? '' : '-'}$${Math.abs(base.rnpv).toFixed(2)} 亿`;
+        document.getElementById('r-out-rmb').textContent = `约合 ${(base.rnpv * fx).toFixed(1)} 亿元人民币（按汇率 ${fx.toFixed(2)}）`;
+        document.getElementById('r-adj-peak').textContent = `$${(peak * loa).toFixed(2)} 亿`;
+        document.getElementById('r-pv-split').textContent = `商业化现值 $${base.pvComm.toFixed(2)} 亿 − 研发折现 $${base.pvRd.toFixed(2)} 亿`;
+
+        // 3x3 敏感性矩阵
+        const peakScales = [peak * 0.75, peak, peak * 1.25];
+        const waccScales = [Math.max(0.03, wacc - 0.02), wacc, wacc + 0.02];
+        peakScales.forEach((p, idx) => {
+          document.getElementById('sens-h' + idx).textContent = `$${p.toFixed(1)} 亿`;
+        });
+        document.getElementById('sens-tbody').innerHTML = waccScales.map((w, rIdx) => `
+          <tr>
+            <td class="mono"><strong>${(w * 100).toFixed(1)}%</strong></td>
+            ${peakScales.map((p, cIdx) => {
+              const v = computeRNPV(loa, yrs, comm, p, margin, w, rd).rnpv;
+              const isCenter = rIdx === 1 && cIdx === 1;
+              return `<td class="num ${isCenter ? 'sens-cell-center' : ''}">$${v.toFixed(2)} 亿</td>`;
+            }).join('')}
+          </tr>
+        `).join('');
+      }
+
+      document.getElementById('r-stage').addEventListener('change', (e) => {
+        const def = STAGE_DEFAULTS[e.target.value];
+        if (def) {
+          document.getElementById('r-loa').value = def.loa;
+          document.getElementById('r-yrs').value = def.yrs;
+          updateRNPV();
+        }
+      });
+      ['r-loa', 'r-yrs', 'r-comm', 'r-peak', 'r-margin', 'r-wacc', 'r-rd', 'r-fx'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateRNPV);
+      });
+      document.querySelectorAll('.rnpv-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('r-stage').value = btn.dataset.stage;
+          document.getElementById('r-loa').value = btn.dataset.loa;
+          document.getElementById('r-yrs').value = btn.dataset.yrs;
+          document.getElementById('r-peak').value = btn.dataset.peak;
+          document.getElementById('r-margin').value = btn.dataset.margin;
+          document.getElementById('r-wacc').value = btn.dataset.wacc;
+          document.getElementById('r-rd').value = btn.dataset.rd;
+          updateRNPV();
+        });
+      });
+
+      // ---- Tab 2: BD 交易格式化 ----
+      let lastBdText = '';
+      function updateBD() {
+        const cur = document.getElementById('bd-cur').value;
+        const fx = parseFloat(document.getElementById('bd-fx').value) || 7.2;
+        const up = Math.max(0, parseFloat(document.getElementById('bd-up').value) || 0);
+        const dev = Math.max(0, parseFloat(document.getElementById('bd-dev').value) || 0);
+        const com = Math.max(0, parseFloat(document.getElementById('bd-com').value) || 0);
+        const roy = document.getElementById('bd-roy').value.trim();
+
+        const total = up + dev + com;
+        const milestones = dev + com;
+        const upPct = total > 0 ? (up / total) * 100 : 0;
+        const devPct = total > 0 ? (dev / total) * 100 : 0;
+        const comPct = total > 0 ? (com / total) * 100 : 0;
+
+        const isUSD = cur === 'USD';
+        const unit = isUSD ? '亿美元' : '亿元人民币';
+        const altTotal = isUSD ? total * fx : total / fx;
+        const altUp = isUSD ? up * fx : up / fx;
+        const altUnit = isUSD ? '亿元人民币' : '亿美元';
+
+        document.getElementById('bd-total-main').textContent = `${total.toFixed(2)} ${unit}`;
+        document.getElementById('bd-total-alt').textContent = `约合 ${altTotal.toFixed(2)} ${altUnit}`;
+        document.getElementById('bd-up-pct').textContent = `${upPct.toFixed(1)}%`;
+        document.getElementById('bd-up-rmb').textContent = `首付款 ${up.toFixed(2)} ${unit}（约 ${altUp.toFixed(2)} ${altUnit}）`;
+
+        document.getElementById('bd-bar').innerHTML = `
+          <div style="width:${upPct.toFixed(1)}%;background:#0f766e;" title="首付款 ${upPct.toFixed(1)}%"></div>
+          <div style="width:${devPct.toFixed(1)}%;background:#2563eb;" title="研发里程碑 ${devPct.toFixed(1)}%"></div>
+          <div style="width:${comPct.toFixed(1)}%;background:#7c3aed;" title="商业化里程碑 ${comPct.toFixed(1)}%"></div>
+        `;
+        document.getElementById('bd-legend').textContent =
+          `首付款 ${upPct.toFixed(1)}% · 研发/监管里程碑 ${devPct.toFixed(1)}% · 商业化里程碑 ${comPct.toFixed(1)}%`;
+
+        lastBdText =
+          `本次授权交易总金额最高可达 ${total.toFixed(2)} ${unit}（约合 ${altTotal.toFixed(2)} ${altUnit}），` +
+          `其中包括 ${up.toFixed(2)} ${unit}首付款（占总交易额 ${upPct.toFixed(1)}%，约合 ${altUp.toFixed(2)} ${altUnit}）` +
+          `以及最高 ${milestones.toFixed(2)} ${unit}的里程碑付款（含研发及监管里程碑 ${dev.toFixed(2)} ${unit}、商业化销售里程碑 ${com.toFixed(2)} ${unit}）` +
+          (roy ? `，另附带基于年度净销售额${roy}百分比的梯度特许权使用费（Royalty）。` : '。');
+        document.getElementById('bd-sentence').textContent = lastBdText;
+      }
+
+      ['bd-cur', 'bd-fx', 'bd-up', 'bd-dev', 'bd-com', 'bd-roy'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateBD);
+        document.getElementById(id).addEventListener('change', updateBD);
+      });
+      document.querySelectorAll('.bd-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('bd-up').value = btn.dataset.up;
+          document.getElementById('bd-dev').value = btn.dataset.dev;
+          document.getElementById('bd-com').value = btn.dataset.com;
+          document.getElementById('bd-cur').value = btn.dataset.cur;
+          document.getElementById('bd-roy').value = btn.dataset.roy;
+          updateBD();
+        });
+      });
+      document.getElementById('btn-copy-bd').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastBdText, 'BD 规范文案已复制 ✓');
+      });
+
+      updateRNPV();
+      updateBD();
+    })();
+  </script>
+</body>
+</html>

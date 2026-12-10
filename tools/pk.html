@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="pk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>药代 PK &amp; IC50 / Ki 换算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .chart-box {
+      width: 100%;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .chart-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .pk-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>📉 药代 PK &amp; IC₅₀ / Kᵢ 换算</h1>
+        <p>一室模型半衰期、达稳态与洗脱时间、多次给药血药浓度曲线（SVG 可导出）；以及 IC₅₀ ↔ pIC₅₀、Cheng-Prusoff 方程与配体效率（LE）。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="pk">半衰期 &amp; 多次给药稳态曲线</button>
+      <button type="button" class="tab-btn" data-tab="ic50">IC₅₀ ↔ pIC₅₀ / Cheng-Prusoff Kᵢ / LE</button>
+    </div>
+
+    <!-- Tab 1: PK 半衰期与多次给药曲线 -->
+    <section class="mode-panel active" id="panel-pk">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>给药与消除参数</span></div>
+          <div class="pk-presets">
+            <button type="button" class="chip pk-preset" data-t12="12" data-tau="24" data-t="24">常规口服小分子 (t½ 12h, QD)</button>
+            <button type="button" class="chip pk-preset" data-t12="48" data-tau="24" data-t="72">长半衰期小分子 (t½ 48h, QD)</button>
+            <button type="button" class="chip pk-preset" data-t12="168" data-tau="168" data-t="168">周制剂 GLP-1 (t½ 7天, QW)</button>
+            <button type="button" class="chip pk-preset" data-t12="504" data-tau="336" data-t="336">单抗 mAb (t½ 21天, Q2W)</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>消除半衰期 t₁/₂ (小时)</label>
+              <input type="number" step="any" class="input mono" id="pk-t12" value="12">
+            </div>
+            <div class="field">
+              <label>给药间隔 τ (小时) <span class="field-hint">QD=24, BID=12</span></label>
+              <input type="number" step="any" class="input mono" id="pk-tau" value="24">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>单次给药初始峰值 C₀ <span class="field-hint">相对单位</span></label>
+              <input type="number" step="any" class="input mono" id="pk-c0" value="100">
+            </div>
+            <div class="field">
+              <label>查询指定时刻 t (小时)</label>
+              <input type="number" step="any" class="input mono" id="pk-t" value="24">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>模拟连续给药剂数（用于曲线展示）</label>
+            <input type="number" step="1" min="2" max="20" class="input mono" id="pk-doses" value="8">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>药代核心指标</span></div>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">达稳态时间 (~5 × t₁/₂)</span>
+              <span class="stat-value" id="pk-tss">—</span>
+              <span class="stat-sub" id="pk-tss-sub">达到稳态的 96.9%</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">消除速率常数 kₑ</span>
+              <span class="stat-value" id="pk-ke">—</span>
+              <span class="stat-sub">h⁻¹ (= ln 2 / t₁/₂)</span>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box">
+              <span class="stat-label">稳态蓄积因子 Rₐc</span>
+              <span class="stat-value" id="pk-rac">—</span>
+              <span class="stat-sub" id="pk-pt">峰谷比 Cmax/Cmin = —</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">单次给药 t 小时后残留</span>
+              <span class="stat-value" id="pk-rem">—</span>
+              <span class="stat-sub" id="pk-rem-conc">—</span>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>体内消除 / 洗脱比例</th>
+                  <th class="num">对应半衰期数</th>
+                  <th class="num">所需时间</th>
+                </tr>
+              </thead>
+              <tbody id="pk-washout"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <div class="card-title">
+          <span>多次给药稳态蓄积 vs 单次消除模拟曲线（一室线性模型）</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-soft btn-sm" id="btn-dl-pk-svg">下载 SVG 配图</button>
+          </div>
+        </div>
+        <div class="chart-box" id="pk-chart"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: IC50 / pIC50 / Cheng-Prusoff Ki / LE -->
+    <section class="mode-panel" id="panel-ic50">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>IC₅₀ ↔ pIC₅₀ 双向互转</span></div>
+          <div class="field">
+            <label>IC₅₀ 数值与单位</label>
+            <div class="input-group">
+              <input type="number" step="any" class="input mono" id="ic50-val" value="12.5">
+              <select class="select" id="ic50-unit">
+                <option value="1e-9" selected>nM</option>
+                <option value="1e-6">μM</option>
+                <option value="1e-3">mM</option>
+                <option value="1e-12">pM</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>pIC₅₀ (= -log₁₀[IC₅₀(M)]) <span class="field-hint">修改此处反向算 IC₅₀</span></label>
+            <input type="number" step="0.01" class="input mono" id="pic50-val" value="7.90">
+          </div>
+          <div class="callout" style="margin-top:10px;">
+            <span id="ic50-grade">—</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Cheng-Prusoff 方程（竞争性抑制 IC₅₀ → Kᵢ）</span></div>
+          <div class="grid-2">
+            <div class="field">
+              <label>底物浓度 [S]</label>
+              <input type="number" step="any" class="input mono" id="cp-s" value="10">
+            </div>
+            <div class="field">
+              <label>米氏常数 Kₘ <span class="field-hint">与 [S] 同单位即可</span></label>
+              <input type="number" step="any" class="input mono" id="cp-km" value="5">
+            </div>
+          </div>
+          <div class="field">
+            <label>配体重原子数 HAC（非氢原子数，可选，用于算 LE）</label>
+            <input type="number" step="1" min="1" class="input mono" id="cp-hac" value="32">
+          </div>
+
+          <div class="grid-3" style="margin-top:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">抑制常数 Kᵢ</span>
+              <span class="stat-value" style="font-size:18px;" id="cp-ki">—</span>
+              <span class="stat-sub" id="cp-pki">pKᵢ = —</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">结合自由能 ΔG</span>
+              <span class="stat-value" style="font-size:18px;" id="cp-dg">—</span>
+              <span class="stat-sub">kcal/mol (25°C)</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">配体效率 LE</span>
+              <span class="stat-value" style="font-size:18px;" id="cp-le">—</span>
+              <span class="stat-sub" id="cp-le-sub">推荐 ≥ 0.30</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      function fmtHours(h) {
+        if (!Number.isFinite(h)) return '—';
+        if (h >= 72) return `${(h / 24).toFixed(1)} 天 (${h.toFixed(0)} h)`;
+        return `${h.toFixed(1)} 小时`;
+      }
+
+      // ---- Tab 1: PK ----
+      let lastPkSvg = '';
+
+      function calcPK() {
+        const t12 = parseFloat(document.getElementById('pk-t12').value);
+        const tau = parseFloat(document.getElementById('pk-tau').value);
+        const c0 = parseFloat(document.getElementById('pk-c0').value) || 100;
+        const tQ = parseFloat(document.getElementById('pk-t').value);
+        const nDoses = Math.min(20, Math.max(2, parseInt(document.getElementById('pk-doses').value, 10) || 8));
+
+        if (!(t12 > 0 && tau > 0)) return;
+
+        const ke = Math.LN2 / t12;
+        const rac = 1 / (1 - Math.exp(-ke * tau));
+        const ptRatio = Math.exp(ke * tau);
+        const remFrac = tQ >= 0 ? Math.exp(-ke * tQ) : NaN;
+
+        document.getElementById('pk-tss').textContent = fmtHours(5 * t12);
+        document.getElementById('pk-tss-sub').textContent = `4~5 个半衰期约需 ${fmtHours(4 * t12)} ~ ${fmtHours(5 * t12)}`;
+        document.getElementById('pk-ke').textContent = ke < 0.01 ? ke.toExponential(3) : ke.toFixed(4);
+        document.getElementById('pk-rac').textContent = rac.toFixed(2) + '×';
+        document.getElementById('pk-pt').textContent = `峰谷比 Cmax/Cmin = ${ptRatio > 1000 ? '>1000' : ptRatio.toFixed(2)}×`;
+        document.getElementById('pk-rem').textContent = Number.isFinite(remFrac) ? (remFrac * 100).toFixed(2) + '%' : '—';
+        document.getElementById('pk-rem-conc').textContent = Number.isFinite(remFrac) ? `对应浓度 ${(c0 * remFrac).toFixed(2)}` : '—';
+
+        const washRows = [
+          { label: '消除 50%（1 个半衰期）', frac: 0.50 },
+          { label: '消除 90%（临床常用参考）', frac: 0.90 },
+          { label: '消除 95%', frac: 0.95 },
+          { label: '消除 97%（约 5 个半衰期）', frac: 0.96875 },
+          { label: '消除 99%（完全洗脱参考）', frac: 0.99 }
+        ];
+        document.getElementById('pk-washout').innerHTML = washRows.map(r => {
+          const nHalf = Math.log2(1 / (1 - r.frac));
+          return `
+            <tr>
+              <td>${r.label}</td>
+              <td class="num">${nHalf.toFixed(2)} × t₁/₂</td>
+              <td class="num">${fmtHours(nHalf * t12)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        renderPkChart(t12, ke, tau, c0, nDoses, rac);
+      }
+
+      function renderPkChart(t12, ke, tau, c0, nDoses, rac) {
+        const W = 760, H = 280;
+        const pad = { l: 58, r: 24, t: 24, b: 42 };
+        const plotW = W - pad.l - pad.r;
+        const plotH = H - pad.t - pad.b;
+
+        const tMax = nDoses * tau;
+        const cssMax = c0 * rac;
+        const cssMin = cssMax * Math.exp(-ke * tau);
+        const yMax = cssMax * 1.12;
+
+        const sx = t => pad.l + (t / tMax) * plotW;
+        const sy = c => pad.t + plotH - (c / yMax) * plotH;
+
+        // 多次给药锯齿折线
+        const ptsMulti = [];
+        const samplesPerDose = 24;
+        for (let k = 0; k < nDoses; k++) {
+          const cPeak = c0 * (1 - Math.exp(-(k + 1) * ke * tau)) / (1 - Math.exp(-ke * tau));
+          for (let s = 0; s <= samplesPerDose; s++) {
+            const u = (s / samplesPerDose) * tau;
+            const t = k * tau + u;
+            const c = cPeak * Math.exp(-ke * u);
+            ptsMulti.push(`${sx(t).toFixed(1)},${sy(c).toFixed(1)}`);
+          }
+        }
+
+        // 单次给药衰减曲线
+        const ptsSingle = [];
+        const totalS = 120;
+        for (let i = 0; i <= totalS; i++) {
+          const t = (i / totalS) * tMax;
+          const c = c0 * Math.exp(-ke * t);
+          ptsSingle.push(`${sx(t).toFixed(1)},${sy(c).toFixed(1)}`);
+        }
+
+        // X 轴单位（小时或天）
+        const useDays = tMax >= 96;
+        const xTicks = [];
+        for (let k = 0; k <= nDoses; k++) {
+          if (nDoses > 10 && k % 2 !== 0 && k !== nDoses) continue;
+          const t = k * tau;
+          const lbl = useDays ? (t / 24).toFixed(1).replace(/\.0$/, '') + 'd' : Math.round(t) + 'h';
+          xTicks.push({ x: sx(t), lbl });
+        }
+
+        const yTicks = [0, 0.25, 0.5, 0.75, 1].map(f => ({
+          y: sy(yMax * f),
+          lbl: (yMax * f).toFixed(0)
+        }));
+
+        const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="-apple-system, BlinkMacSystemFont, sans-serif">
+  <rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff" rx="8"/>
+  ${yTicks.map(tk => `
+    <line x1="${pad.l}" y1="${tk.y.toFixed(1)}" x2="${W - pad.r}" y2="${tk.y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="${pad.l - 8}" y="${(tk.y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${tk.lbl}</text>
+  `).join('')}
+  ${xTicks.map(tk => `
+    <line x1="${tk.x.toFixed(1)}" y1="${pad.t}" x2="${tk.x.toFixed(1)}" y2="${H - pad.b}" stroke="#f1f5f9" stroke-width="1"/>
+    <text x="${tk.x.toFixed(1)}" y="${H - pad.b + 18}" text-anchor="middle" font-size="11" fill="#64748b">${tk.lbl}</text>
+  `).join('')}
+
+  <!-- 稳态峰/谷参考线 -->
+  <line x1="${pad.l}" y1="${sy(cssMax).toFixed(1)}" x2="${W - pad.r}" y2="${sy(cssMax).toFixed(1)}" stroke="#0f766e" stroke-dasharray="5,4" stroke-width="1.2" opacity="0.7"/>
+  <text x="${W - pad.r - 4}" y="${(sy(cssMax) - 5).toFixed(1)}" text-anchor="end" font-size="11" font-weight="600" fill="#0f766e">Css,max = ${cssMax.toFixed(1)}</text>
+  ${cssMin > yMax * 0.04 ? `
+  <line x1="${pad.l}" y1="${sy(cssMin).toFixed(1)}" x2="${W - pad.r}" y2="${sy(cssMin).toFixed(1)}" stroke="#0284c7" stroke-dasharray="4,4" stroke-width="1.1" opacity="0.7"/>
+  <text x="${W - pad.r - 4}" y="${(sy(cssMin) + 13).toFixed(1)}" text-anchor="end" font-size="11" fill="#0284c7">Css,min = ${cssMin.toFixed(1)}</text>
+  ` : ''}
+
+  <!-- 坐标轴 -->
+  <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#94a3b8" stroke-width="1.2"/>
+  <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#94a3b8" stroke-width="1.2"/>
+
+  <!-- 单次给药曲线 -->
+  <polyline fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4,3" points="${ptsSingle.join(' ')}"/>
+  <!-- 多次给药曲线 -->
+  <polyline fill="none" stroke="#0f766e" stroke-width="2.4" stroke-linejoin="round" points="${ptsMulti.join(' ')}"/>
+
+  <!-- 图例 -->
+  <g transform="translate(${pad.l + 12}, ${pad.t + 8})">
+    <rect x="0" y="-6" width="236" height="24" rx="5" fill="#ffffff" fill-opacity="0.88" stroke="#e2e8f0"/>
+    <line x1="10" y1="6" x2="28" y2="6" stroke="#0f766e" stroke-width="2.4"/>
+    <text x="34" y="10" font-size="11.5" fill="#0f172a">多次给药 (τ=${tau}h)</text>
+    <line x1="138" y1="6" x2="156" y2="6" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="4,3"/>
+    <text x="162" y="10" font-size="11.5" fill="#475569">单次给药</text>
+  </g>
+  <text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="#475569">时间 (${useDays ? '天' : '小时'}) · t₁/₂ = ${t12} h</text>
+</svg>`.trim();
+
+        lastPkSvg = svg;
+        document.getElementById('pk-chart').innerHTML = svg;
+      }
+
+      ['pk-t12', 'pk-tau', 'pk-c0', 'pk-t', 'pk-doses'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcPK);
+      });
+      document.querySelectorAll('.pk-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('pk-t12').value = btn.dataset.t12;
+          document.getElementById('pk-tau').value = btn.dataset.tau;
+          document.getElementById('pk-t').value = btn.dataset.t;
+          calcPK();
+        });
+      });
+      document.getElementById('btn-dl-pk-svg').addEventListener('click', () => {
+        if (!lastPkSvg) return;
+        const blob = new Blob([lastPkSvg], { type: 'image/svg+xml;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'pk_simulation.svg';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      // ---- Tab 2: IC50 / pIC50 / Cheng-Prusoff / LE ----
+      const ic50ValEl = document.getElementById('ic50-val');
+      const ic50UnitEl = document.getElementById('ic50-unit');
+      const pic50ValEl = document.getElementById('pic50-val');
+
+      function formatMolar(M) {
+        if (!Number.isFinite(M) || M <= 0) return '—';
+        if (M >= 1e-3) return `${(M * 1e3).toFixed(2)} mM`;
+        if (M >= 1e-6) return `${(M * 1e6).toFixed(2)} μM`;
+        if (M >= 1e-9) return `${(M * 1e9).toFixed(2)} nM`;
+        return `${(M * 1e12).toFixed(2)} pM`;
+      }
+
+      function updatePotencyFromIC50() {
+        const v = parseFloat(ic50ValEl.value);
+        const u = parseFloat(ic50UnitEl.value);
+        if (!(v > 0)) return;
+        const ic50M = v * u;
+        const pic50 = -Math.log10(ic50M);
+        pic50ValEl.value = pic50.toFixed(2);
+        updateDerived(ic50M, pic50);
+      }
+
+      function updatePotencyFromPIC50() {
+        const p = parseFloat(pic50ValEl.value);
+        if (!Number.isFinite(p)) return;
+        const ic50M = Math.pow(10, -p);
+        const u = parseFloat(ic50UnitEl.value);
+        ic50ValEl.value = (ic50M / u).toPrecision(4);
+        updateDerived(ic50M, p);
+      }
+
+      function updateDerived(ic50M, pic50) {
+        const nM = ic50M * 1e9;
+        let grade = '';
+        if (nM < 1) grade = `活性评级：亚纳摩尔级（<1 nM，极强效，pIC₅₀ = ${pic50.toFixed(2)}）`;
+        else if (nM < 10) grade = `活性评级：个位数纳摩尔级（1~10 nM，强效，常达临床候选分子水平）`;
+        else if (nM < 100) grade = `活性评级：十位数纳摩尔级（10~100 nM，良好活性，先导优化目标区间）`;
+        else if (nM < 1000) grade = `活性评级：亚微摩尔级（0.1~1 μM，中等活性，典型 Lead 起点）`;
+        else grade = `活性评级：微摩尔级（≥1 μM，苗头化合物 Hit 阶段常见区间）`;
+        document.getElementById('ic50-grade').textContent = grade;
+
+        const S = parseFloat(document.getElementById('cp-s').value);
+        const Km = parseFloat(document.getElementById('cp-km').value);
+        const hac = parseInt(document.getElementById('cp-hac').value, 10);
+
+        if (!(S >= 0 && Km > 0)) return;
+        const kiM = ic50M / (1 + S / Km);
+        const pki = -Math.log10(kiM);
+        const dg = 0.0019872 * 298.15 * Math.log(kiM); // kcal/mol (负值)
+
+        document.getElementById('cp-ki').textContent = formatMolar(kiM);
+        document.getElementById('cp-pki').textContent = `pKᵢ = ${pki.toFixed(2)}`;
+        document.getElementById('cp-dg').textContent = dg.toFixed(2);
+
+        if (hac > 0) {
+          const le = -dg / hac;
+          document.getElementById('cp-le').textContent = le.toFixed(3);
+          document.getElementById('cp-le-sub').textContent = le >= 0.30 ? '效率良好 (≥ 0.30 ✓)' : '偏低 (< 0.30，分子偏大或活性待升)';
+        } else {
+          document.getElementById('cp-le').textContent = '—';
+        }
+      }
+
+      ic50ValEl.addEventListener('input', updatePotencyFromIC50);
+      ic50UnitEl.addEventListener('change', updatePotencyFromIC50);
+      pic50ValEl.addEventListener('input', updatePotencyFromPIC50);
+      ['cp-s', 'cp-km', 'cp-hac'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updatePotencyFromIC50);
+      });
+
+      calcPK();
+      updatePotencyFromIC50();
+    })();
+  </script>
+</body>
+</html>

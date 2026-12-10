@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="sample-size">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>各期临床样本量计算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .sub-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .sub-pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sub-pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .design-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      background: var(--bg);
+    }
+    .design-card.featured {
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      background: var(--accent-soft);
+    }
+    .design-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .kv-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      font-size: 13px;
+    }
+    .kv-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .kv-item span:first-child { color: var(--text-muted); }
+    .kv-item span:last-child { font-family: var(--font-mono); font-weight: 700; }
+    .sentence-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>📊 各期临床样本量计算</h1>
+        <p>覆盖新药研发全周期：I 期 3+3 剂量爬坡规模、II 期单臂 Simon 两阶段精确二项设计（Optimal / Minimax）、III 期两臂优效/非劣效（率对比、均值对比、PFS/OS 生存分析）。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-phase="p1">I 期：3+3 剂量爬坡 &amp; 扩展</button>
+      <button type="button" class="tab-btn" data-phase="p2">II 期：单臂 Simon 两阶段精确设计</button>
+      <button type="button" class="tab-btn" data-phase="p3">III 期：两臂对照（率 / 均值 / 生存 HR）</button>
+    </div>
+
+    <!-- ==================== I 期临床 ==================== -->
+    <section class="mode-panel active" id="panel-p1">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>I 期 3+3 剂量递增参数</span>
+            <div class="btn-row">
+              <button type="button" class="chip p1-preset" data-levels="5" data-exp="12" data-expn="1">常规小分子 (5 组 + 1 扩展)</button>
+              <button type="button" class="chip p1-preset" data-levels="6" data-exp="15" data-expn="2">肿瘤 ADC (6 组 + 2 扩展)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>预设剂量水平组数 <span class="field-hint">常见 4~8 组</span></label>
+              <input type="number" min="2" max="15" step="1" class="input mono" id="p1-levels" value="5">
+            </div>
+            <div class="field">
+              <label>DLT 观察窗 (天) <span class="field-hint">通常 1 周期 21/28 天</span></label>
+              <input type="number" min="7" max="60" step="1" class="input mono" id="p1-dlt" value="28">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>RP2D 剂量扩展队列数 <span class="field-hint">填 0 表示仅爬坡</span></label>
+              <input type="number" min="0" max="6" step="1" class="input mono" id="p1-exp-cohorts" value="1">
+            </div>
+            <div class="field">
+              <label>每个扩展队列目标人数</label>
+              <input type="number" min="0" max="60" step="1" class="input mono" id="p1-exp-size" value="12">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>筛败 / 不可评估替换率 (%) <span class="field-hint">DLT 可评估常预留 10%~15%</span></label>
+            <input type="number" min="0" max="40" step="1" class="input mono" id="p1-drop" value="10">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>I 期样本量与周期估算</span></div>
+
+          <div class="grid-3" style="margin-bottom:12px;">
+            <div class="stat-box">
+              <span class="stat-label">最小入组人数</span>
+              <span class="stat-value" id="p1-min">—</span>
+              <span class="stat-sub">全程无 DLT 顺利爬完</span>
+            </div>
+            <div class="stat-box highlight">
+              <span class="stat-label">典型计划入组</span>
+              <span class="stat-value" id="p1-typ">—</span>
+              <span class="stat-sub">含 RP2D 扩至 6 人 + 扩展</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">理论上限人数</span>
+              <span class="stat-value" id="p1-max">—</span>
+              <span class="stat-sub">每组均扩至 6 人</span>
+            </div>
+          </div>
+
+          <div class="stat-box" style="margin-bottom:14px;">
+            <span class="stat-label">爬坡阶段理论最短耗时（按顺序观察 DLT）</span>
+            <span class="stat-value" style="font-size:18px;" id="p1-time">—</span>
+            <span class="stat-sub" id="p1-time-sub">—</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>3+3 队列 DLT 发生情况</th>
+                  <th>决策规则</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="mono">0 / 3 例发生 DLT</td><td>升至下一更高剂量组（如已到最高剂量则可扩至 6 例确认）</td></tr>
+                <tr><td class="mono">1 / 3 例发生 DLT</td><td>同剂量再入组 3 例（共 6 例）继续评估</td></tr>
+                <tr><td class="mono">1 / 6 例发生 DLT</td><td>继续升至下一更高剂量组</td></tr>
+                <tr><td class="mono">≥ 2 / 3 或 ≥ 2 / 6 例 DLT</td><td>超过 MTD，停止爬坡并回退至上一剂量（补足 6 例确认 MTD/RP2D）</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== II 期临床：Simon 两阶段 ==================== -->
+    <section class="mode-panel" id="panel-p2">
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title">
+          <span>II 期单臂 Simon 两阶段精确二项设计参数</span>
+          <div class="btn-row">
+            <button type="button" class="chip p2-preset" data-p0="0.10" data-p1="0.30" data-a="0.05" data-pw="0.80">经典 10% → 30% (80%)</button>
+            <button type="button" class="chip p2-preset" data-p0="0.20" data-p1="0.40" data-a="0.05" data-pw="0.80">肿瘤 20% → 40% (80%)</button>
+            <button type="button" class="chip p2-preset" data-p0="0.15" data-p1="0.35" data-a="0.05" data-pw="0.90">高把握 15% → 35% (90%)</button>
+            <button type="button" class="chip p2-preset" data-p0="0.05" data-p1="0.20" data-a="0.05" data-pw="0.80">后线 5% → 20% (80%)</button>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="field">
+            <label>历史无效缓解率 p₀ (%) <span class="field-hint">H₀</span></label>
+            <input type="number" step="1" min="1" max="90" class="input mono" id="p2-p0" value="10">
+          </div>
+          <div class="field">
+            <label>目标有效缓解率 p₁ (%) <span class="field-hint">H₁ (&gt; p₀)</span></label>
+            <input type="number" step="1" min="2" max="98" class="input mono" id="p2-p1" value="30">
+          </div>
+          <div class="field">
+            <label>单侧检验水准 α</label>
+            <select class="select mono" id="p2-alpha">
+              <option value="0.05" selected>0.05（最常用）</option>
+              <option value="0.025">0.025（严格）</option>
+              <option value="0.10">0.10（探索性）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>检验效能 Power (1 - β)</label>
+            <select class="select mono" id="p2-power">
+              <option value="0.80" selected>80%</option>
+              <option value="0.85">85%</option>
+              <option value="0.90">90%</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;">
+          <label style="font-size:13px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;">
+            预期脱落率 (%)：
+            <input type="number" id="p2-drop" min="0" max="40" step="1" value="10" class="input mono" style="width:72px;padding:5px 8px;">
+          </label>
+          <span id="p2-msg" style="font-size:13px;color:var(--text-muted);">精确二项分布枚举求解，与 Simon (1989) 标准表完全一致。</span>
+        </div>
+      </div>
+
+      <div class="grid-2" id="p2-results">
+        <div class="design-card featured">
+          <div class="design-title">
+            <span>⭐ Optimal 最优设计（无效时预期入组最少）</span>
+            <span class="badge badge-accent">推荐首选</span>
+          </div>
+          <div class="kv-list" id="p2-opt-kv"></div>
+          <div class="sentence-box" style="margin-top:12px;" id="p2-opt-text">—</div>
+        </div>
+
+        <div class="design-card">
+          <div class="design-title">
+            <span>📌 Minimax 极小极大设计（最大总样本量最小）</span>
+            <span class="badge badge-blue">总人数最省</span>
+          </div>
+          <div class="kv-list" id="p2-min-kv"></div>
+          <div class="sentence-box" style="margin-top:12px;" id="p2-min-text">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== III 期临床：两臂对照 ==================== -->
+    <section class="mode-panel" id="panel-p3">
+      <div class="sub-tabs" id="p3-subtabs">
+        <button type="button" class="sub-pill active" data-end="surv">生存终点 PFS / OS（Schoenfeld HR）</button>
+        <button type="button" class="sub-pill" data-end="prop">二分类终点 ORR / pCR（率对比）</button>
+        <button type="button" class="sub-pill" data-end="mean">连续变量终点（均值对比）</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span id="p3-form-title">生存分析终点参数（PFS / OS）</span>
+            <div class="btn-row" id="p3-presets-wrap"></div>
+          </div>
+
+          <!-- 生存终点字段 -->
+          <div id="p3-fields-surv">
+            <div class="grid-2">
+              <div class="field">
+                <label>目标风险比 HR <span class="field-hint">如 0.70 表示风险降 30%</span></label>
+                <input type="number" step="0.01" min="0.1" max="0.99" class="input mono" id="p3-hr" value="0.70">
+              </div>
+              <div class="field">
+                <label>随访期预期总事件率 (%) <span class="field-hint">用于从事件数反推入组人数</span></label>
+                <input type="number" step="1" min="5" max="100" class="input mono" id="p3-evrate" value="70">
+              </div>
+            </div>
+          </div>
+
+          <!-- 二分类率对比字段 -->
+          <div id="p3-fields-prop" style="display:none;">
+            <div class="field">
+              <label>试验设计类型</label>
+              <select class="select" id="p3-prop-type">
+                <option value="sup">优效性检验（Superiority）</option>
+                <option value="ni">非劣效性检验（Non-inferiority）</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>试验组预期有效率 p₁ (%)</label>
+                <input type="number" step="0.5" min="1" max="99" class="input mono" id="p3-p1" value="55">
+              </div>
+              <div class="field">
+                <label>对照组预期有效率 p₂ (%)</label>
+                <input type="number" step="0.5" min="1" max="99" class="input mono" id="p3-p2" value="40">
+              </div>
+            </div>
+            <div class="field" id="p3-ni-wrap" style="display:none;">
+              <label>非劣效界值 Δ (%) <span class="field-hint">允许试验组低于对照的最大幅度，如 10%</span></label>
+              <input type="number" step="0.5" min="0.5" max="50" class="input mono" id="p3-ni-margin" value="10">
+            </div>
+          </div>
+
+          <!-- 连续变量均值字段 -->
+          <div id="p3-fields-mean" style="display:none;">
+            <div class="grid-2">
+              <div class="field">
+                <label>预期组间均值差 |μ₁ - μ₂|</label>
+                <input type="number" step="any" class="input mono" id="p3-diff" value="5.0">
+              </div>
+              <div class="field">
+                <label>共同标准差 σ (SD)</label>
+                <input type="number" step="any" class="input mono" id="p3-sd" value="12.0">
+              </div>
+            </div>
+          </div>
+
+          <!-- 公共统计学参数 -->
+          <div class="grid-2">
+            <div class="field">
+              <label>显著性水准 α</label>
+              <select class="select mono" id="p3-alpha">
+                <option value="0.05-2" selected>双侧 α = 0.05 (单侧 0.025)</option>
+                <option value="0.01-2">双侧 α = 0.01 (严格)</option>
+                <option value="0.05-1">单侧 α = 0.05</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>检验效能 Power (1 - β)</label>
+              <select class="select mono" id="p3-power">
+                <option value="0.80">80%</option>
+                <option value="0.85">85%</option>
+                <option value="0.90" selected>90%（III 期常用）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>试验组 : 对照组分配比 (k)</label>
+              <select class="select mono" id="p3-ratio">
+                <option value="1" selected>1 : 1（最省样本）</option>
+                <option value="2">2 : 1（提高入组吸引力）</option>
+                <option value="1.5">3 : 2</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>预期脱落 / 失访率 (%)</label>
+              <input type="number" step="1" min="0" max="40" class="input mono" id="p3-drop" value="15">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>III 期样本量估算结果</span>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-copy-p3">复制方案表述</button>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">计划总入组人数（含脱落校正）</span>
+              <span class="stat-value" id="p3-total-enroll">—</span>
+              <span class="stat-sub" id="p3-group-enroll">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" id="p3-second-lbl">所需目标事件数 (Events)</span>
+              <span class="stat-value" id="p3-second-val">—</span>
+              <span class="stat-sub" id="p3-second-sub">—</span>
+            </div>
+          </div>
+
+          <div class="stat-box" style="margin-bottom:14px;">
+            <span class="stat-label">未含脱落的有效可评估样本量</span>
+            <span class="stat-value" style="font-size:18px;" id="p3-evaluable">—</span>
+          </div>
+
+          <div class="field">
+            <label>可直接写入立项报告 / 方案的样本量依据</label>
+            <div class="sentence-box" id="p3-sentence">—</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      // ---- 高精度标准正态逆分布 normInv(p) (Acklam 近似，误差 < 1.15e-9) ----
+      function normInv(p) {
+        if (p <= 0 || p >= 1) return NaN;
+        const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+                   1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+        const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+                   6.680131188771972e+01, -1.328068155288572e+01];
+        const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+                   -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+        const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+        const plow = 0.02425, phigh = 1 - plow;
+        let q, r;
+        if (p < plow) {
+          q = Math.sqrt(-2 * Math.log(p));
+          return (((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) /
+                 ((((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1);
+        }
+        if (p <= phigh) {
+          q = p - 0.5; r = q * q;
+          return (((((a[0]*r + a[1])*r + a[2])*r + a[3])*r + a[4])*r + a[5])*q /
+                 (((((b[0]*r + b[1])*r + b[2])*r + b[3])*r + b[4])*r + 1);
+        }
+        q = Math.sqrt(-2 * Math.log(1 - p));
+        return -(((((c[0]*q + c[1])*q + c[2])*q + c[3])*q + c[4])*q + c[5]) /
+                ((((d[0]*q + d[1])*q + d[2])*q + d[3])*q + 1);
+      }
+
+      // 顶层 Phase Tab 切换
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.phase).classList.add('active');
+        });
+      });
+
+      // ==================== I 期：3+3 爬坡 ====================
+      function calcP1() {
+        const levels = Math.max(1, parseInt(document.getElementById('p1-levels').value, 10) || 5);
+        const dltDays = Math.max(1, parseInt(document.getElementById('p1-dlt').value, 10) || 28);
+        const expC = Math.max(0, parseInt(document.getElementById('p1-exp-cohorts').value, 10) || 0);
+        const expSize = Math.max(0, parseInt(document.getElementById('p1-exp-size').value, 10) || 0);
+        const drop = Math.min(50, Math.max(0, parseFloat(document.getElementById('p1-drop').value) || 0)) / 100;
+
+        const expTotal = expC * expSize;
+        const minEval = levels * 3 + expTotal;
+        // 典型估算：前 (levels-2) 组每组 3 人，高剂量/RP2D 相关 2 组扩至 6 人
+        const typEsc = levels <= 2 ? levels * 4.5 : (levels - 2) * 3 + 2 * 6;
+        const typEval = Math.round(typEsc) + expTotal;
+        const maxEval = levels * 6 + expTotal;
+
+        const adj = n => Math.ceil(n / (1 - drop));
+        document.getElementById('p1-min').textContent = adj(minEval) + ' 例';
+        document.getElementById('p1-typ').textContent = adj(typEval) + ' 例';
+        document.getElementById('p1-max').textContent = adj(maxEval) + ' 例';
+
+        const minMonths = (levels * dltDays) / 30;
+        const typMonths = ((levels + 2) * dltDays) / 30;
+        document.getElementById('p1-time').textContent = `${minMonths.toFixed(1)} ~ ${typMonths.toFixed(1)} 个月`;
+        document.getElementById('p1-time-sub').textContent =
+          `仅爬坡部分约 ${levels * 3}~${levels * 6} 例可评估 + 扩展队列 ${expTotal} 例（按 ${(drop * 100).toFixed(0)}% 替换率折算）。`;
+      }
+
+      ['p1-levels', 'p1-dlt', 'p1-exp-cohorts', 'p1-exp-size', 'p1-drop'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcP1);
+      });
+      document.querySelectorAll('.p1-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('p1-levels').value = btn.dataset.levels;
+          document.getElementById('p1-exp-size').value = btn.dataset.exp;
+          document.getElementById('p1-exp-cohorts').value = btn.dataset.expn;
+          calcP1();
+        });
+      });
+
+      // ==================== II 期：Simon 两阶段精确设计 ====================
+      const logFact = [0, 0];
+      function getLogFact(n) {
+        for (let i = logFact.length; i <= n; i++) logFact[i] = logFact[i - 1] + Math.log(i);
+        return logFact[n];
+      }
+
+      function binomDist(n, p) {
+        const pmf = new Float64Array(n + 1);
+        const lp = Math.log(p), lq = Math.log(1 - p);
+        const lfN = getLogFact(n);
+        for (let k = 0; k <= n; k++) {
+          pmf[k] = Math.exp(lfN - getLogFact(k) - getLogFact(n - k) + k * lp + (n - k) * lq);
+        }
+        const surv = new Float64Array(n + 2); // surv[k] = P(X >= k)
+        for (let k = n; k >= 0; k--) surv[k] = surv[k + 1] + pmf[k];
+        return { pmf, surv };
+      }
+
+      function solveSimonTwoStage(p0, p1, alpha, targetPower) {
+        const zA = normInv(1 - alpha);
+        const zB = normInv(targetPower);
+        const nSingle = Math.ceil(Math.pow((zA * Math.sqrt(p0 * (1 - p0)) + zB * Math.sqrt(p1 * (1 - p1))) / (p1 - p0), 2));
+        const maxSearchN = Math.min(180, Math.max(40, Math.ceil(nSingle * 1.9) + 25));
+
+        // 缓存二项分布
+        const dist0 = new Map(), dist1 = new Map();
+        const getD0 = n => { if (!dist0.has(n)) dist0.set(n, binomDist(n, p0)); return dist0.get(n); };
+        const getD1 = n => { if (!dist1.has(n)) dist1.set(n, binomDist(n, p1)); return dist1.get(n); };
+
+        function rejectProb(n1, n2, r1, r, d1, d2) {
+          let sum = 0;
+          const pmf1 = d1.pmf, surv2 = d2.surv;
+          for (let x1 = r1 + 1; x1 <= n1; x1++) {
+            const need2 = r + 1 - x1;
+            const tail = need2 <= 0 ? 1 : (need2 > n2 ? 0 : surv2[need2]);
+            sum += pmf1[x1] * tail;
+          }
+          return sum;
+        }
+
+        let minimax = null;
+        let optimal = null;
+        let stopN = maxSearchN;
+
+        const startN = Math.max(4, Math.floor(nSingle * 0.65));
+        for (let N = startN; N <= stopN; N++) {
+          for (let n1 = 1; n1 < N; n1++) {
+            const n2 = N - n1;
+            const d1_0 = getD0(n1), d2_0 = getD0(n2);
+            const d1_1 = getD1(n1), d2_1 = getD1(n2);
+
+            for (let r1 = 0; r1 < n1; r1++) {
+              // 剪枝：若阶段 1 通过概率在 p1 下已不足 targetPower，则无需继续
+              if (d1_1.surv[r1 + 1] < targetPower - 1e-12) break;
+
+              // 二分查找最小的 r ∈ [r1, N-1] 使 rejectProb(p0) <= alpha
+              let lo = r1, hi = N - 1, bestR = -1;
+              while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                if (rejectProb(n1, n2, r1, mid, d1_0, d2_0) <= alpha + 1e-12) {
+                  bestR = mid;
+                  hi = mid - 1;
+                } else {
+                  lo = mid + 1;
+                }
+              }
+              if (bestR === -1) continue;
+
+              const pwr = rejectProb(n1, n2, r1, bestR, d1_1, d2_1);
+              if (pwr >= targetPower - 1e-12) {
+                const actAlpha = rejectProb(n1, n2, r1, bestR, d1_0, d2_0);
+                const pet0 = 1 - d1_0.surv[r1 + 1];
+                const en0 = n1 + (1 - pet0) * n2;
+                const cand = { r1, n1, r: bestR, N, n2, en0, pet0, actAlpha, pwr };
+
+                if (!minimax || cand.N < minimax.N || (cand.N === minimax.N && cand.en0 < minimax.en0)) {
+                  minimax = cand;
+                  stopN = Math.min(maxSearchN, minimax.N + 25);
+                }
+                if (!optimal || cand.en0 < optimal.en0 - 1e-9 || (Math.abs(cand.en0 - optimal.en0) <= 1e-9 && cand.N < optimal.N)) {
+                  optimal = cand;
+                }
+              }
+            }
+          }
+        }
+        return { optimal, minimax, nSingle };
+      }
+
+      function renderSimonCard(kvId, textId, d, drop, p0, p1, alpha, power) {
+        const kvEl = document.getElementById(kvId);
+        const textEl = document.getElementById(textId);
+        if (!d) {
+          kvEl.innerHTML = '<div style="grid-column:1/-1;color:var(--red);">未在 N ≤ 180 内找到满足条件的设计（p₁ - p₀ 过小，建议考虑随机对照 II 期）。</div>';
+          textEl.textContent = '—';
+          return;
+        }
+        const enrollN = Math.ceil(d.N / (1 - drop));
+        const enrollN1 = Math.ceil(d.n1 / (1 - drop));
+        kvEl.innerHTML = `
+          <div class="kv-item"><span>第一阶段 (r₁ / n₁)</span><span>${d.r1} / ${d.n1}</span></div>
+          <div class="kv-item"><span>总计判定 (r / N)</span><span>${d.r} / ${d.N}</span></div>
+          <div class="kv-item"><span>第二阶段补充 (n₂)</span><span>${d.n2} 例</span></div>
+          <div class="kv-item"><span>含脱落计划入组</span><span>${enrollN} 例</span></div>
+          <div class="kv-item"><span>无效时预期人数 E(N|p₀)</span><span>${d.en0.toFixed(1)} 例</span></div>
+          <div class="kv-item"><span>提前终止概率 PET(p₀)</span><span>${(d.pet0 * 100).toFixed(1)}%</span></div>
+          <div class="kv-item"><span>实际 I 类错误 α</span><span>${d.actAlpha.toFixed(4)}</span></div>
+          <div class="kv-item"><span>实际检验效能 Power</span><span>${(d.pwr * 100).toFixed(1)}%</span></div>
+        `;
+        textEl.textContent =
+          `采用 Simon 两阶段设计（H₀: p₀=${(p0*100).toFixed(0)}%，H₁: p₁=${(p1*100).toFixed(0)}%，单侧 α=${alpha}，Power=${(power*100).toFixed(0)}%）：` +
+          `第一阶段入组 ${d.n1} 例可评估受试者（含脱落约 ${enrollN1} 例），若客观缓解数 ≤ ${d.r1} 例则提前终止试验；` +
+          `若 > ${d.r1} 例则继续入组 ${d.n2} 例至总计 ${d.N} 例（含 ${(drop*100).toFixed(0)}% 脱落共计划入组 ${enrollN} 例），最终总缓解数 > ${d.r} 例（即至少 ${d.r + 1} 例）判定达到主要终点。`;
+      }
+
+      function calcP2() {
+        const p0 = parseFloat(document.getElementById('p2-p0').value) / 100;
+        const p1 = parseFloat(document.getElementById('p2-p1').value) / 100;
+        const alpha = parseFloat(document.getElementById('p2-alpha').value);
+        const power = parseFloat(document.getElementById('p2-power').value);
+        const drop = Math.min(40, Math.max(0, parseFloat(document.getElementById('p2-drop').value) || 0)) / 100;
+        const msgEl = document.getElementById('p2-msg');
+
+        if (!(p0 > 0 && p1 > p0 && p1 < 1)) {
+          msgEl.style.color = 'var(--red)';
+          msgEl.textContent = '请确保 0% < p₀ < p₁ < 100%。';
+          return;
+        }
+        msgEl.style.color = 'var(--text-muted)';
+        const t0 = performance.now();
+        const { optimal, minimax } = solveSimonTwoStage(p0, p1, alpha, power);
+        const ms = (performance.now() - t0).toFixed(1);
+        msgEl.textContent = optimal
+          ? `精确二项枚举完成（耗时 ${ms} ms）：Optimal 预期样本量 ${optimal.en0.toFixed(1)}，Minimax 最大样本量 ${minimax.N}。`
+          : '在 N ≤ 180 范围内未找到解，请调大 p₁ - p₀ 差值或考虑随机对照设计。';
+
+        renderSimonCard('p2-opt-kv', 'p2-opt-text', optimal, drop, p0, p1, alpha, power);
+        renderSimonCard('p2-min-kv', 'p2-min-text', minimax, drop, p0, p1, alpha, power);
+      }
+
+      ['p2-p0', 'p2-p1', 'p2-alpha', 'p2-power', 'p2-drop'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcP2);
+        document.getElementById(id).addEventListener('change', calcP2);
+      });
+      document.querySelectorAll('.p2-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('p2-p0').value = Math.round(parseFloat(btn.dataset.p0) * 100);
+          document.getElementById('p2-p1').value = Math.round(parseFloat(btn.dataset.p1) * 100);
+          document.getElementById('p2-alpha').value = btn.dataset.a;
+          document.getElementById('p2-power').value = btn.dataset.pw;
+          calcP2();
+        });
+      });
+
+      // ==================== III 期：两臂对照 ====================
+      let p3End = 'surv';
+      let lastP3Sentence = '';
+
+      function renderP3Presets() {
+        const wrap = document.getElementById('p3-presets-wrap');
+        if (p3End === 'surv') {
+          wrap.innerHTML = `
+            <button type="button" class="chip" id="p3-ex-1">肿瘤 PFS (HR=0.70)</button>
+            <button type="button" class="chip" id="p3-ex-2">心血管 OS (HR=0.80)</button>
+          `;
+          document.getElementById('p3-ex-1').addEventListener('click', () => {
+            document.getElementById('p3-hr').value = 0.70;
+            document.getElementById('p3-evrate').value = 70;
+            document.getElementById('p3-power').value = '0.90';
+            calcP3();
+          });
+          document.getElementById('p3-ex-2').addEventListener('click', () => {
+            document.getElementById('p3-hr').value = 0.80;
+            document.getElementById('p3-evrate').value = 40;
+            document.getElementById('p3-power').value = '0.90';
+            calcP3();
+          });
+        } else if (p3End === 'prop') {
+          wrap.innerHTML = `
+            <button type="button" class="chip" id="p3-ex-p1">优效 ORR (55% vs 40%)</button>
+            <button type="button" class="chip" id="p3-ex-p2">非劣效 (Δ=10%)</button>
+          `;
+          document.getElementById('p3-ex-p1').addEventListener('click', () => {
+            document.getElementById('p3-prop-type').value = 'sup';
+            document.getElementById('p3-p1').value = 55;
+            document.getElementById('p3-p2').value = 40;
+            document.getElementById('p3-ni-wrap').style.display = 'none';
+            calcP3();
+          });
+          document.getElementById('p3-ex-p2').addEventListener('click', () => {
+            document.getElementById('p3-prop-type').value = 'ni';
+            document.getElementById('p3-p1').value = 70;
+            document.getElementById('p3-p2').value = 70;
+            document.getElementById('p3-ni-margin').value = 10;
+            document.getElementById('p3-ni-wrap').style.display = 'flex';
+            calcP3();
+          });
+        } else {
+          wrap.innerHTML = `<button type="button" class="chip" id="p3-ex-m1">降压/减重示例 (Δ=5, SD=12)</button>`;
+          document.getElementById('p3-ex-m1').addEventListener('click', () => {
+            document.getElementById('p3-diff').value = 5;
+            document.getElementById('p3-sd').value = 12;
+            calcP3();
+          });
+        }
+      }
+
+      document.querySelectorAll('#p3-subtabs .sub-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#p3-subtabs .sub-pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          p3End = btn.dataset.end;
+          document.getElementById('p3-fields-surv').style.display = p3End === 'surv' ? 'block' : 'none';
+          document.getElementById('p3-fields-prop').style.display = p3End === 'prop' ? 'block' : 'none';
+          document.getElementById('p3-fields-mean').style.display = p3End === 'mean' ? 'block' : 'none';
+          document.getElementById('p3-form-title').textContent =
+            p3End === 'surv' ? '生存分析终点参数（PFS / OS）' :
+            p3End === 'prop' ? '二分类有效率对比参数（ORR / pCR）' : '连续变量均值对比参数';
+          renderP3Presets();
+          calcP3();
+        });
+      });
+
+      document.getElementById('p3-prop-type').addEventListener('change', (e) => {
+        document.getElementById('p3-ni-wrap').style.display = e.target.value === 'ni' ? 'flex' : 'none';
+        calcP3();
+      });
+
+      function calcP3() {
+        const [alphaStr, sidesStr] = document.getElementById('p3-alpha').value.split('-');
+        const alpha = parseFloat(alphaStr);
+        const sides = parseInt(sidesStr, 10);
+        const power = parseFloat(document.getElementById('p3-power').value);
+        const k = parseFloat(document.getElementById('p3-ratio').value);
+        const drop = Math.min(40, Math.max(0, parseFloat(document.getElementById('p3-drop').value) || 0)) / 100;
+
+        const zA = normInv(1 - alpha / sides);
+        const zB = normInv(power);
+
+        const totalEnrollEl = document.getElementById('p3-total-enroll');
+        const grpEnrollEl = document.getElementById('p3-group-enroll');
+        const secLbl = document.getElementById('p3-second-lbl');
+        const secVal = document.getElementById('p3-second-val');
+        const secSub = document.getElementById('p3-second-sub');
+        const evalEl = document.getElementById('p3-evaluable');
+        const sentEl = document.getElementById('p3-sentence');
+
+        let n1 = 0, n2 = 0, totalEval = 0;
+
+        if (p3End === 'surv') {
+          const hr = parseFloat(document.getElementById('p3-hr').value);
+          const evRate = parseFloat(document.getElementById('p3-evrate').value) / 100;
+          if (!(hr > 0 && hr !== 1 && evRate > 0 && evRate <= 1)) {
+            totalEnrollEl.textContent = '参数无效';
+            return;
+          }
+          const pT = k / (1 + k), pC = 1 / (1 + k);
+          const events = Math.ceil(Math.pow(zA + zB, 2) / (pT * pC * Math.pow(Math.log(hr), 2)));
+          totalEval = Math.ceil(events / evRate);
+          n2 = Math.ceil(totalEval / (1 + k));
+          n1 = Math.ceil(n2 * k);
+          totalEval = n1 + n2;
+
+          const e2 = Math.ceil(n2 / (1 - drop));
+          const e1 = Math.ceil(n1 / (1 - drop));
+          const totalEnroll = e1 + e2;
+
+          totalEnrollEl.textContent = totalEnroll.toLocaleString('zh-CN') + ' 例';
+          grpEnrollEl.textContent = `试验组 ${e1} 例 : 对照组 ${e2} 例`;
+          secLbl.textContent = '所需目标事件数 (Schoenfeld)';
+          secVal.textContent = events.toLocaleString('zh-CN') + ' 起';
+          secSub.textContent = `按随访期总事件率 ${(evRate * 100).toFixed(0)}% 折算`;
+          evalEl.textContent = `${totalEval} 例（试验组 ${n1} + 对照组 ${n2}）`;
+          lastP3Sentence = `基于 Schoenfeld 公式，假设风险比 HR = ${hr}，${sides === 2 ? '双侧' : '单侧'} α = ${alpha}，检验效能 ${(power*100).toFixed(0)}%，按 ${k}:1 随机分配，需观察到约 ${events} 起主要终点事件；若随访期总体事件发生率为 ${(evRate*100).toFixed(0)}%，考虑 ${(drop*100).toFixed(0)}% 脱落率，计划总入组约 ${totalEnroll} 例（试验组 ${e1} 例，对照组 ${e2} 例）。`;
+          sentEl.textContent = lastP3Sentence;
+        } else if (p3End === 'prop') {
+          const pType = document.getElementById('p3-prop-type').value;
+          const p1 = parseFloat(document.getElementById('p3-p1').value) / 100;
+          const p2 = parseFloat(document.getElementById('p3-p2').value) / 100;
+          const delta = parseFloat(document.getElementById('p3-ni-margin').value) / 100;
+
+          if (!(p1 > 0 && p1 < 1 && p2 > 0 && p2 < 1)) { totalEnrollEl.textContent = '参数无效'; return; }
+
+          if (pType === 'sup') {
+            if (Math.abs(p1 - p2) < 1e-6) { totalEnrollEl.textContent = 'p₁ 与 p₂ 相同'; return; }
+            const pBar = (k * p1 + p2) / (1 + k);
+            const num = Math.pow(zA * Math.sqrt(pBar * (1 - pBar) * (1 + 1 / k)) + zB * Math.sqrt(p1 * (1 - p1) / k + p2 * (1 - p2)), 2);
+            n2 = Math.ceil(num / Math.pow(p1 - p2, 2));
+            n1 = Math.ceil(n2 * k);
+          } else {
+            const effDiff = (p1 - p2) + delta;
+            if (!(effDiff > 0)) { totalEnrollEl.textContent = '差值超出非劣效界值'; return; }
+            const zNI = normInv(1 - (sides === 2 ? alpha / 2 : alpha));
+            n2 = Math.ceil(Math.pow(zNI + zB, 2) * (p1 * (1 - p1) / k + p2 * (1 - p2)) / Math.pow(effDiff, 2));
+            n1 = Math.ceil(n2 * k);
+          }
+
+          totalEval = n1 + n2;
+          const e2 = Math.ceil(n2 / (1 - drop));
+          const e1 = Math.ceil(n1 / (1 - drop));
+          const totalEnroll = e1 + e2;
+
+          totalEnrollEl.textContent = totalEnroll.toLocaleString('zh-CN') + ' 例';
+          grpEnrollEl.textContent = `试验组 ${e1} 例 : 对照组 ${e2} 例`;
+          secLbl.textContent = pType === 'sup' ? '预期绝对率差 |p₁ - p₂|' : '非劣效界值 Δ';
+          secVal.textContent = pType === 'sup' ? `${(Math.abs(p1 - p2) * 100).toFixed(1)}%` : `${(delta * 100).toFixed(1)}%`;
+          secSub.textContent = `p₁ = ${(p1*100).toFixed(1)}% vs p₂ = ${(p2*100).toFixed(1)}%`;
+          evalEl.textContent = `${totalEval} 例（试验组 ${n1} + 对照组 ${n2}）`;
+          lastP3Sentence = pType === 'sup'
+            ? `采用两样本率优效性检验（${sides === 2 ? '双侧' : '单侧'} α = ${alpha}，Power = ${(power*100).toFixed(0)}%，分配比 ${k}:1），假设试验组有效率 ${(p1*100).toFixed(1)}% 对比对照组 ${(p2*100).toFixed(1)}%，需可评估受试者 ${totalEval} 例；计入 ${(drop*100).toFixed(0)}% 脱落率，计划总入组 ${totalEnroll} 例（试验组 ${e1} 例，对照组 ${e2} 例）。`
+            : `采用非劣效性设计（单侧 α = ${sides === 2 ? alpha/2 : alpha}，Power = ${(power*100).toFixed(0)}%，非劣效界值 Δ = ${(delta*100).toFixed(1)}%，分配比 ${k}:1），假设两组有效率分别为 ${(p1*100).toFixed(1)}% 与 ${(p2*100).toFixed(1)}%，需可评估样本 ${totalEval} 例；计入 ${(drop*100).toFixed(0)}% 脱落率，计划总入组 ${totalEnroll} 例（试验组 ${e1} 例，对照组 ${e2} 例）。`;
+          sentEl.textContent = lastP3Sentence;
+        } else {
+          const diff = Math.abs(parseFloat(document.getElementById('p3-diff').value));
+          const sd = parseFloat(document.getElementById('p3-sd').value);
+          if (!(diff > 0 && sd > 0)) { totalEnrollEl.textContent = '参数无效'; return; }
+          n2 = Math.ceil(Math.pow(zA + zB, 2) * sd * sd * (1 + 1 / k) / (diff * diff));
+          n1 = Math.ceil(n2 * k);
+          totalEval = n1 + n2;
+          const e2 = Math.ceil(n2 / (1 - drop));
+          const e1 = Math.ceil(n1 / (1 - drop));
+          const totalEnroll = e1 + e2;
+
+          totalEnrollEl.textContent = totalEnroll.toLocaleString('zh-CN') + ' 例';
+          grpEnrollEl.textContent = `试验组 ${e1} 例 : 对照组 ${e2} 例`;
+          secLbl.textContent = "标准效应量 (Cohen's d)";
+          secVal.textContent = (diff / sd).toFixed(3);
+          secSub.textContent = `组间差 ${diff} / 标准差 ${sd}`;
+          evalEl.textContent = `${totalEval} 例（试验组 ${n1} + 对照组 ${n2}）`;
+          lastP3Sentence = `采用两独立样本均值比较（${sides === 2 ? '双侧' : '单侧'} α = ${alpha}，Power = ${(power*100).toFixed(0)}%，分配比 ${k}:1），假设预期组间差值为 ${diff}，共同标准差 σ = ${sd}（Cohen's d = ${(diff/sd).toFixed(2)}），需可评估样本 ${totalEval} 例；考虑 ${(drop*100).toFixed(0)}% 脱落率，计划总入组 ${totalEnroll} 例（试验组 ${e1} 例，对照组 ${e2} 例）。`;
+          sentEl.textContent = lastP3Sentence;
+        }
+      }
+
+      ['p3-hr', 'p3-evrate', 'p3-prop-type', 'p3-p1', 'p3-p2', 'p3-ni-margin', 'p3-diff', 'p3-sd', 'p3-alpha', 'p3-power', 'p3-ratio', 'p3-drop'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcP3);
+        document.getElementById(id).addEventListener('change', calcP3);
+      });
+      document.getElementById('btn-copy-p3').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastP3Sentence, '样本量方案表述已复制 ✓');
+      });
+
+      calcP1();
+      calcP2();
+      renderP3Presets();
+      calcP3();
+    })();
+  </script>
+</body>
+</html>

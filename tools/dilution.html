@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="dilution">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>浓度配液 &amp; HED 剂量换算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .radio-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .radio-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .radio-pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .radio-pill input { display: none; }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>⚗️ 浓度配液 &amp; HED 剂量换算</h1>
+        <p>摩尔浓度与质量浓度互算、储备液稀释（C₁V₁=C₂V₂）与梯度稀释表、以及动物-人等效剂量（FDA 体表面积法 HED）换算。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div id="linked-banner" class="callout callout-accent" style="display:none;margin-bottom:18px;">
+      <span id="linked-text"></span>
+      <button type="button" class="btn btn-sm" id="close-banner">知道了</button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="molarity">称量配液 / 摩尔浓度</button>
+      <button type="button" class="tab-btn" data-tab="dilute">储备液稀释 (C₁V₁=C₂V₂)</button>
+      <button type="button" class="tab-btn" data-tab="hed">动物-人等效剂量 (HED)</button>
+    </div>
+
+    <!-- Tab 1: 摩尔浓度配液 -->
+    <section class="mode-panel active" id="panel-molarity">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>选择求解目标</span></div>
+          <div class="radio-row" id="mol-solve-group">
+            <label class="radio-pill active"><input type="radio" name="mol-target" value="mass" checked> 算需要称多少质量</label>
+            <label class="radio-pill"><input type="radio" name="mol-target" value="vol"> 算需要加多少溶剂</label>
+            <label class="radio-pill"><input type="radio" name="mol-target" value="conc"> 算配出的摩尔浓度</label>
+          </div>
+
+          <div class="field">
+            <label>化合物分子量 MW (g/mol)</label>
+            <input type="number" step="any" class="input mono" id="m-mw" value="499.61">
+          </div>
+
+          <div class="field" id="row-mass">
+            <label>溶质质量</label>
+            <div class="input-group">
+              <input type="number" step="any" class="input mono" id="m-mass" value="5">
+              <select class="select" id="m-mass-u">
+                <option value="1">g</option>
+                <option value="1e-3" selected>mg</option>
+                <option value="1e-6">μg</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" id="row-vol">
+            <label>溶剂体积</label>
+            <div class="input-group">
+              <input type="number" step="any" class="input mono" id="m-vol" value="1">
+              <select class="select" id="m-vol-u">
+                <option value="1">L</option>
+                <option value="1e-3" selected>mL</option>
+                <option value="1e-6">μL</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" id="row-conc">
+            <label>目标摩尔浓度</label>
+            <div class="input-group">
+              <input type="number" step="any" class="input mono" id="m-conc" value="10">
+              <select class="select" id="m-conc-u">
+                <option value="1">M (mol/L)</option>
+                <option value="1e-3" selected>mM</option>
+                <option value="1e-6">μM</option>
+                <option value="1e-9">nM</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>配液结果</span></div>
+          <div class="stat-box highlight" style="margin-bottom:14px;">
+            <span class="stat-label" id="m-res-label">需要称量溶质质量</span>
+            <span class="stat-value" id="m-res-val">—</span>
+            <span class="stat-sub" id="m-res-alt">—</span>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="stat-box">
+              <span class="stat-label">等效质量浓度</span>
+              <span class="stat-value" style="font-size:18px;" id="m-mgml">—</span>
+              <span class="stat-sub" id="m-ugml">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">物质的量</span>
+              <span class="stat-value" style="font-size:18px;" id="m-moles">—</span>
+            </div>
+          </div>
+
+          <div class="callout">
+            <span id="m-recipe">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: C1V1 = C2V2 稀释 -->
+    <section class="mode-panel" id="panel-dilute">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>单步稀释计算 (C₁V₁ = C₂V₂)</span></div>
+          <div class="field">
+            <label>母液浓度 (C₁)</label>
+            <div class="input-group">
+              <input type="number" step="any" class="input mono" id="d-c1" value="10">
+              <select class="select" id="d-c1-u">
+                <option value="1">M</option>
+                <option value="1e-3" selected>mM</option>
+                <option value="1e-6">μM</option>
+                <option value="1e-9">nM</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>目标终浓度 (C₂)</label>
+            <div class="input-group">
+              <input type="number" step="any" class="input mono" id="d-c2" value="100">
+              <select class="select" id="d-c2-u">
+                <option value="1">M</option>
+                <option value="1e-3">mM</option>
+                <option value="1e-6" selected>μM</option>
+                <option value="1e-9">nM</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>目标终体积 (V₂)</label>
+            <div class="input-group">
+              <input type="number" step="any" class="input mono" id="d-v2" value="1000">
+              <select class="select" id="d-v2-u">
+                <option value="1e-3">mL</option>
+                <option value="1e-6" selected>μL</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>移液方案</span></div>
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">吸取母液体积 (V₁)</span>
+              <span class="stat-value" id="d-v1">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">加入稀释溶剂体积</span>
+              <span class="stat-value" id="d-solv">—</span>
+            </div>
+          </div>
+          <div class="stat-box" style="margin-bottom:14px;">
+            <span class="stat-label">稀释倍数</span>
+            <span class="stat-value" style="font-size:18px;" id="d-fold">—</span>
+          </div>
+          <div id="d-warn" style="color:var(--red);font-size:13px;display:none;"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <div class="card-title">
+          <span>梯度倍比稀释表（如 IC₅₀ 测定时 3 倍稀释）</span>
+        </div>
+        <div class="grid-3" style="margin-bottom:14px;">
+          <div class="field" style="margin-bottom:0;">
+            <label>最高工作浓度 (μM)</label>
+            <input type="number" step="any" class="input mono" id="s-top" value="10">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>倍比稀释因子（如 3 倍）</label>
+            <input type="number" step="any" class="input mono" id="s-fold" value="3">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>浓度梯度点数</label>
+            <input type="number" step="1" min="2" max="16" class="input mono" id="s-steps" value="8">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>梯度点</th>
+                <th class="num">浓度 (μM)</th>
+                <th class="num">浓度 (nM)</th>
+                <th class="num">log₁₀(M)</th>
+              </tr>
+            </thead>
+            <tbody id="s-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: HED 动物-人等效剂量 -->
+    <section class="mode-panel" id="panel-hed">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>FDA 体表面积法（Kₘ 系数换算）</span></div>
+          <div class="field">
+            <label>换算方向</label>
+            <select class="select" id="hed-dir">
+              <option value="a2h">实验动物剂量 → 人等效剂量 (HED)</option>
+              <option value="h2a">成人剂量 → 实验动物等效剂量</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>实验动物种属</label>
+            <select class="select" id="hed-species">
+              <option value="3" data-name="小鼠 (Mouse, ~20 g)">小鼠 Mouse (Kₘ = 3)</option>
+              <option value="6" data-name="大鼠 (Rat, ~150 g)">大鼠 Rat (Kₘ = 6)</option>
+              <option value="5" data-name="仓鼠 (Hamster, ~80 g)">仓鼠 Hamster (Kₘ = 5)</option>
+              <option value="8" data-name="豚鼠 (Guinea pig, ~400 g)">豚鼠 Guinea pig (Kₘ = 8)</option>
+              <option value="12" data-name="家兔 (Rabbit, ~1.8 kg)">家兔 Rabbit (Kₘ = 12)</option>
+              <option value="12" data-name="食蟹猴 (Monkey, ~3 kg)">食蟹猴 / 恒河猴 Monkey (Kₘ = 12)</option>
+              <option value="20" data-name="比格犬 (Dog, ~10 kg)">比格犬 Dog (Kₘ = 20)</option>
+              <option value="35" data-name="小型猪 (Minipig, ~40 kg)">小型猪 Minipig (Kₘ = 35)</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label id="hed-dose-label">动物给药剂量 (mg/kg)</label>
+              <input type="number" step="any" class="input mono" id="hed-dose" value="30">
+            </div>
+            <div class="field">
+              <label>成人参考体重 (kg)</label>
+              <input type="number" step="any" class="input mono" id="hed-bw" value="60">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>等效剂量换算结果</span></div>
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="stat-box highlight">
+              <span class="stat-label" id="hed-out-label">人等效剂量 (HED)</span>
+              <span class="stat-value" id="hed-out-mgkg">—</span>
+              <span class="stat-sub">mg/kg</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" id="hed-total-label">成人单次总剂量</span>
+              <span class="stat-value" id="hed-out-total">—</span>
+              <span class="stat-sub" id="hed-factor">—</span>
+            </div>
+          </div>
+
+          <div class="callout" style="margin-bottom:12px;">
+            <span id="hed-formula-note">依据 FDA (2005) Guidance: HED = 动物剂量 × (动物 Kₘ / 成人 Kₘ 37)。临床前首次人体（FIH）起始剂量通常还需除以安全因子（默认 10）。</span>
+          </div>
+
+          <div class="stat-box">
+            <span class="stat-label">参考首次人体最大推荐起始剂量 (MRSD = HED ÷ 10)</span>
+            <span class="stat-value" style="font-size:18px;" id="hed-mrsd">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      // Tab 切换
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // 检查 URL 参数跨页联动（如 ?mw=180.16&name=C9H8O4）
+      const paramMw = window.PharmaDesk.getParam('mw');
+      const paramName = window.PharmaDesk.getParam('name');
+      if (paramMw && !isNaN(parseFloat(paramMw))) {
+        document.getElementById('m-mw').value = parseFloat(paramMw);
+        const banner = document.getElementById('linked-banner');
+        banner.style.display = 'flex';
+        document.getElementById('linked-text').textContent =
+          `已从上游工具自动带入分子量：${paramName ? paramName + ' · ' : ''}MW = ${paramMw} g/mol`;
+        document.getElementById('close-banner').addEventListener('click', () => {
+          banner.style.display = 'none';
+        });
+      }
+
+      function fmtSmart(v) {
+        if (!Number.isFinite(v)) return '—';
+        if (v === 0) return '0';
+        const abs = Math.abs(v);
+        if (abs >= 1000) return v.toFixed(1);
+        if (abs >= 1) return v.toFixed(3).replace(/\.?0+$/, '');
+        if (abs >= 0.001) return v.toFixed(4).replace(/\.?0+$/, '');
+        return v.toExponential(3);
+      }
+
+      function formatMass(g) {
+        if (g >= 1) return `${fmtSmart(g)} g`;
+        if (g >= 1e-3) return `${fmtSmart(g * 1e3)} mg`;
+        return `${fmtSmart(g * 1e6)} μg`;
+      }
+
+      function formatVol(L) {
+        if (L >= 1) return `${fmtSmart(L)} L`;
+        if (L >= 1e-3) return `${fmtSmart(L * 1e3)} mL`;
+        return `${fmtSmart(L * 1e6)} μL`;
+      }
+
+      function formatConc(M) {
+        if (M >= 1) return `${fmtSmart(M)} M`;
+        if (M >= 1e-3) return `${fmtSmart(M * 1e3)} mM`;
+        if (M >= 1e-6) return `${fmtSmart(M * 1e6)} μM`;
+        return `${fmtSmart(M * 1e9)} nM`;
+      }
+
+      // ---- Tab 1: 摩尔浓度 ----
+      let molTarget = 'mass';
+      const solveGroup = document.getElementById('mol-solve-group');
+      function updateTargetUI() {
+        solveGroup.querySelectorAll('.radio-pill').forEach(lbl => {
+          const inp = lbl.querySelector('input');
+          lbl.classList.toggle('active', inp.value === molTarget);
+        });
+        document.getElementById('row-mass').style.display = molTarget === 'mass' ? 'none' : 'flex';
+        document.getElementById('row-vol').style.display = molTarget === 'vol' ? 'none' : 'flex';
+        document.getElementById('row-conc').style.display = molTarget === 'conc' ? 'none' : 'flex';
+        calcMolarity();
+      }
+      solveGroup.addEventListener('change', (e) => {
+        if (e.target.name === 'mol-target') {
+          molTarget = e.target.value;
+          updateTargetUI();
+        }
+      });
+
+      function calcMolarity() {
+        const mw = parseFloat(document.getElementById('m-mw').value);
+        const massG = parseFloat(document.getElementById('m-mass').value) * parseFloat(document.getElementById('m-mass-u').value);
+        const volL = parseFloat(document.getElementById('m-vol').value) * parseFloat(document.getElementById('m-vol-u').value);
+        const concM = parseFloat(document.getElementById('m-conc').value) * parseFloat(document.getElementById('m-conc-u').value);
+
+        const lbl = document.getElementById('m-res-label');
+        const val = document.getElementById('m-res-val');
+        const alt = document.getElementById('m-res-alt');
+        const mgmlEl = document.getElementById('m-mgml');
+        const ugmlEl = document.getElementById('m-ugml');
+        const molesEl = document.getElementById('m-moles');
+        const recipeEl = document.getElementById('m-recipe');
+
+        if (!(mw > 0)) { val.textContent = '请输入 MW'; return; }
+
+        let finalG, finalL, finalM;
+        if (molTarget === 'mass') {
+          if (!(volL > 0 && concM > 0)) { val.textContent = '—'; return; }
+          finalL = volL;
+          finalM = concM;
+          finalG = concM * volL * mw;
+          lbl.textContent = '需要称量溶质质量';
+          val.textContent = formatMass(finalG);
+          alt.textContent = `= ${fmtSmart(finalG * 1e3)} mg`;
+        } else if (molTarget === 'vol') {
+          if (!(massG > 0 && concM > 0)) { val.textContent = '—'; return; }
+          finalG = massG;
+          finalM = concM;
+          finalL = (massG / mw) / concM;
+          lbl.textContent = '需要加入溶剂体积';
+          val.textContent = formatVol(finalL);
+          alt.textContent = `= ${fmtSmart(finalL * 1e3)} mL = ${fmtSmart(finalL * 1e6)} μL`;
+        } else {
+          if (!(massG > 0 && volL > 0)) { val.textContent = '—'; return; }
+          finalG = massG;
+          finalL = volL;
+          finalM = (massG / mw) / volL;
+          lbl.textContent = '溶液摩尔浓度';
+          val.textContent = formatConc(finalM);
+          alt.textContent = `= ${fmtSmart(finalM * 1e3)} mM`;
+        }
+
+        const mgPerMl = finalG / finalL; // g/L === mg/mL
+        const moles = finalG / mw;
+        mgmlEl.textContent = `${fmtSmart(mgPerMl)} mg/mL`;
+        ugmlEl.textContent = `= ${fmtSmart(mgPerMl * 1e3)} μg/mL`;
+        molesEl.textContent = moles >= 1e-3 ? `${fmtSmart(moles * 1e3)} mmol` : `${fmtSmart(moles * 1e6)} μmol`;
+        recipeEl.textContent = `配液方案：准确称取 ${formatMass(finalG)} 化合物（MW ${mw}），溶解并定容至 ${formatVol(finalL)}，即可得到 ${formatConc(finalM)}（${fmtSmart(mgPerMl)} mg/mL）溶液。`;
+      }
+
+      ['m-mw', 'm-mass', 'm-mass-u', 'm-vol', 'm-vol-u', 'm-conc', 'm-conc-u'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcMolarity);
+        document.getElementById(id).addEventListener('change', calcMolarity);
+      });
+
+      // ---- Tab 2: 稀释计算 ----
+      function calcDilution() {
+        const c1 = parseFloat(document.getElementById('d-c1').value) * parseFloat(document.getElementById('d-c1-u').value);
+        const c2 = parseFloat(document.getElementById('d-c2').value) * parseFloat(document.getElementById('d-c2-u').value);
+        const v2L = parseFloat(document.getElementById('d-v2').value) * parseFloat(document.getElementById('d-v2-u').value);
+        const warn = document.getElementById('d-warn');
+
+        if (!(c1 > 0 && c2 > 0 && v2L > 0)) {
+          document.getElementById('d-v1').textContent = '—';
+          document.getElementById('d-solv').textContent = '—';
+          document.getElementById('d-fold').textContent = '—';
+          return;
+        }
+        if (c2 > c1) {
+          warn.style.display = 'block';
+          warn.textContent = '目标浓度 C₂ 高于母液浓度 C₁，无法通过稀释配制。';
+          document.getElementById('d-v1').textContent = '—';
+          document.getElementById('d-solv').textContent = '—';
+          document.getElementById('d-fold').textContent = '—';
+          return;
+        }
+        warn.style.display = 'none';
+        const v1L = (c2 * v2L) / c1;
+        const solvL = v2L - v1L;
+        document.getElementById('d-v1').textContent = formatVol(v1L);
+        document.getElementById('d-solv').textContent = formatVol(solvL);
+        document.getElementById('d-fold').textContent = `${fmtSmart(c1 / c2)} 倍稀释`;
+      }
+
+      ['d-c1', 'd-c1-u', 'd-c2', 'd-c2-u', 'd-v2', 'd-v2-u'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcDilution);
+        document.getElementById(id).addEventListener('change', calcDilution);
+      });
+
+      function calcSerial() {
+        const top = parseFloat(document.getElementById('s-top').value);
+        const fold = parseFloat(document.getElementById('s-fold').value);
+        const steps = Math.min(16, Math.max(2, parseInt(document.getElementById('s-steps').value, 10) || 8));
+        const tbody = document.getElementById('s-tbody');
+        if (!(top > 0 && fold > 1)) { tbody.innerHTML = ''; return; }
+        let rows = '';
+        for (let i = 0; i < steps; i++) {
+          const uM = top / Math.pow(fold, i);
+          const nM = uM * 1000;
+          const logM = Math.log10(uM * 1e-6);
+          rows += `
+            <tr>
+              <td>C${i + 1}${i === 0 ? ' (最高浓度)' : ''}</td>
+              <td class="num">${fmtSmart(uM)}</td>
+              <td class="num">${fmtSmart(nM)}</td>
+              <td class="num">${logM.toFixed(2)}</td>
+            </tr>
+          `;
+        }
+        tbody.innerHTML = rows;
+      }
+      ['s-top', 's-fold', 's-steps'].forEach(id => document.getElementById(id).addEventListener('input', calcSerial));
+
+      // ---- Tab 3: HED 换算 ----
+      function calcHED() {
+        const dir = document.getElementById('hed-dir').value;
+        const spEl = document.getElementById('hed-species');
+        const kmAnimal = parseFloat(spEl.value);
+        const kmHuman = 37;
+        const dose = parseFloat(document.getElementById('hed-dose').value);
+        const bw = parseFloat(document.getElementById('hed-bw').value) || 60;
+
+        const doseLbl = document.getElementById('hed-dose-label');
+        const outLbl = document.getElementById('hed-out-label');
+        const totLbl = document.getElementById('hed-total-label');
+
+        if (dir === 'a2h') {
+          doseLbl.textContent = '动物给药剂量 (mg/kg)';
+          outLbl.textContent = '人等效剂量 (HED)';
+          totLbl.textContent = `成人 (${bw} kg) 单次总剂量`;
+        } else {
+          doseLbl.textContent = '成人给药剂量 (mg/kg)';
+          outLbl.textContent = '实验动物等效剂量';
+          totLbl.textContent = '换算倍率';
+        }
+
+        if (!(dose > 0)) {
+          document.getElementById('hed-out-mgkg').textContent = '—';
+          document.getElementById('hed-out-total').textContent = '—';
+          document.getElementById('hed-mrsd').textContent = '—';
+          return;
+        }
+
+        if (dir === 'a2h') {
+          const ratio = kmAnimal / kmHuman;
+          const hed = dose * ratio;
+          const totalMg = hed * bw;
+          const mrsd = hed / 10;
+          document.getElementById('hed-out-mgkg').textContent = fmtSmart(hed);
+          document.getElementById('hed-out-total').textContent = `${fmtSmart(totalMg)} mg`;
+          document.getElementById('hed-factor').textContent = `换算系数 = ${kmAnimal}/37 ≈ ${ratio.toFixed(3)}（约除以 ${(37 / kmAnimal).toFixed(2)}）`;
+          document.getElementById('hed-mrsd').textContent = `${fmtSmart(mrsd)} mg/kg（约 ${fmtSmart(mrsd * bw)} mg / 人）`;
+        } else {
+          const ratio = kmHuman / kmAnimal;
+          const animalDose = dose * ratio;
+          document.getElementById('hed-out-mgkg').textContent = fmtSmart(animalDose);
+          document.getElementById('hed-out-total').textContent = `${ratio.toFixed(2)}×`;
+          document.getElementById('hed-factor').textContent = `成人剂量 × (37 / ${kmAnimal})`;
+          document.getElementById('hed-mrsd').textContent = `对应成人总剂量约 ${fmtSmart(dose * bw)} mg`;
+        }
+      }
+
+      ['hed-dir', 'hed-species', 'hed-dose', 'hed-bw'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcHED);
+        document.getElementById(id).addEventListener('change', calcHED);
+      });
+
+      updateTargetUI();
+      calcDilution();
+      calcSerial();
+      calcHED();
+    })();
+  </script>
+</body>
+</html>

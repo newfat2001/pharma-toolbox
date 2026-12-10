@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="peptide">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>氨基酸 &amp; 多肽工作台 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .seq-out {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.7;
+      word-break: break-all;
+      min-height: 64px;
+    }
+    .mod-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-top: 12px;
+      font-size: 13.5px;
+    }
+    .mod-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .aa-colored {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .aa-tok {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 4px;
+      border-radius: 5px;
+      cursor: default;
+    }
+    .aa-hydro { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+    .aa-polar { background: rgba(16, 185, 129, 0.16); color: #047857; }
+    .aa-basic { background: rgba(37, 99, 235, 0.16); color: #1d4ed8; }
+    .aa-acid  { background: rgba(220, 38, 38, 0.16); color: #b91c1c; }
+    .aa-spec  { background: rgba(124, 58, 237, 0.16); color: #6d28d9; }
+    [data-theme="dark"] .aa-hydro { color: #fbbf24; }
+    [data-theme="dark"] .aa-polar { color: #34d399; }
+    [data-theme="dark"] .aa-basic { color: #60a5fa; }
+    [data-theme="dark"] .aa-acid  { color: #f87171; }
+    [data-theme="dark"] .aa-spec  { color: #c4b5fd; }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .comp-bar {
+      display: flex;
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      margin: 10px 0 12px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🧬 氨基酸 &amp; 多肽工作台</h1>
+        <p>单字母 ↔ 三字母 ↔ 中文全称自动识别互转；实时计算多肽分子量（含末端/环肽/二硫键校正）、等电点 pI、净电荷与 A280 消光系数。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>输入氨基酸序列（自动识别单字母 / 三字母 / FASTA）</span>
+        <div class="btn-row">
+          <button type="button" class="chip" data-preset="HAEGTFTSDVSSYLEGQAAKEFIAWLVKGRG">GLP-1 (7-37)</button>
+          <button type="button" class="chip" data-preset="CYIQNCPLG" data-mod="oxytocin">催产素 Oxytocin</button>
+          <button type="button" class="chip" data-preset="His-Ala-Glu-Gly-Thr-Phe-Thr-Ser-Asp">三字母示例</button>
+          <button type="button" class="btn btn-sm" id="btn-clear">清空</button>
+        </div>
+      </div>
+
+      <textarea id="seq-input" class="textarea mono" placeholder="粘贴单字母（如 HAEGTFTSDVSSYLEGQAAKEFIAWLVKGRG）或三字母（如 His-Ala-Glu-Gly / HIS ALA GLU）..."></textarea>
+
+      <div class="mod-grid">
+        <strong style="font-size:13px;">修饰校正：</strong>
+        <label class="mod-item">
+          <input type="checkbox" id="mod-acet"> N-端乙酰化 (Ac-, +42.04)
+        </label>
+        <label class="mod-item">
+          <input type="checkbox" id="mod-amid"> C-端酰胺化 (-NH₂, -0.98)
+        </label>
+        <label class="mod-item">
+          <input type="checkbox" id="mod-cyclic"> 头尾环化 (-H₂O)
+        </label>
+        <label class="mod-item">
+          二硫键对数 (S-S)：
+          <input type="number" id="mod-ss" min="0" max="50" value="0" class="input mono" style="width:68px;padding:4px 8px;">
+        </label>
+        <label class="mod-item" style="margin-left:auto;">
+          三字母分隔符：
+          <select id="sep-select" class="select" style="padding:4px 8px;">
+            <option value="-">连字符 (-)</option>
+            <option value=" ">空格</option>
+            <option value="">无分隔</option>
+          </select>
+        </label>
+      </div>
+      <div id="parse-warn" style="margin-top:8px;font-size:12.5px;color:var(--amber);display:none;"></div>
+    </div>
+
+    <!-- 关键理化指标 -->
+    <div class="card">
+      <div class="card-title">
+        <span>多肽理化性质</span>
+        <div class="btn-row">
+          <a class="btn btn-soft btn-sm" id="link-dilution" href="dilution.html">带入分子量去配液 →</a>
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:12px;">
+        <div class="stat-box highlight">
+          <span class="stat-label">平均分子量 (Avg MW)</span>
+          <span class="stat-value" id="stat-mw">—</span>
+          <span class="stat-sub">Da (g/mol)</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">单同位素质量 (Exact)</span>
+          <span class="stat-value" id="stat-mono">—</span>
+          <span class="stat-sub">Da (质谱 M)</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">残基长度 / 分子式</span>
+          <span class="stat-value" id="stat-len">—</span>
+          <span class="stat-sub" id="stat-cys">—</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">理论等电点 (pI)</span>
+          <span class="stat-value" id="stat-pi">—</span>
+          <span class="stat-sub" id="stat-charge">pH 7.4 净电荷: —</span>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="stat-box">
+          <span class="stat-label">消光系数 ε₂₈₀ (M⁻¹cm⁻¹)</span>
+          <span class="stat-value" id="stat-ext">—</span>
+          <span class="stat-sub" id="stat-a280">1 mg/mL A₂₈₀ ≈ —</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">GRAVY 亲疏水性指数</span>
+          <span class="stat-value" id="stat-gravy">—</span>
+          <span class="stat-sub" id="stat-gravy-sub">正值偏疏水，负值偏亲水</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">常见质谱多电荷峰 m/z</span>
+          <span class="stat-value" style="font-size:15px;" id="stat-mz">—</span>
+          <span class="stat-sub">[M+H]⁺ / [M+2H]²⁺ / [M+3H]³⁺</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 格式转换输出 -->
+    <div class="grid-2" style="margin-top:18px;">
+      <div class="card">
+        <div class="card-title">
+          <span>单字母序列 (1-Letter)</span>
+          <button type="button" class="btn btn-sm" id="copy-1">复制</button>
+        </div>
+        <div class="seq-out" id="out-1">—</div>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>三字母序列 (3-Letter)</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="copy-3">复制标准</button>
+            <button type="button" class="btn btn-sm" id="copy-3u">复制全大写</button>
+          </div>
+        </div>
+        <div class="seq-out" id="out-3">—</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <div class="card-title">
+        <span>中文名称序列</span>
+        <button type="button" class="btn btn-sm" id="copy-cn">复制</button>
+      </div>
+      <div class="seq-out" id="out-cn" style="font-family:var(--font-sans);">—</div>
+    </div>
+
+    <!-- 序列着色与组成分布 -->
+    <div class="card" style="margin-top:18px;">
+      <div class="card-title"><span>序列理化属性着色 &amp; 组成分布</span></div>
+      <div class="legend-row">
+        <span><i class="legend-dot aa-hydro"></i>疏水 (A,V,I,L,M,F,W)</span>
+        <span><i class="legend-dot aa-polar"></i>极性不带电 (S,T,N,Q,Y)</span>
+        <span><i class="legend-dot aa-basic"></i>碱性带正电 (K,R,H)</span>
+        <span><i class="legend-dot aa-acid"></i>酸性带负电 (D,E)</span>
+        <span><i class="legend-dot aa-spec"></i>特殊 (C,G,P)</span>
+      </div>
+      <div class="comp-bar" id="comp-bar"></div>
+      <div id="comp-summary" style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;"></div>
+      <div class="aa-colored" id="aa-colored"></div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      const AA = {
+        A: { three: 'Ala', cn: '丙氨酸', avg: 71.0779,  mono: 71.037114,  hydro:  1.8, grp: 'hydro' },
+        R: { three: 'Arg', cn: '精氨酸', avg: 156.1857, mono: 156.101111, hydro: -4.5, grp: 'basic', pka: 12.48, sign:  1 },
+        N: { three: 'Asn', cn: '天冬酰胺', avg: 114.1026, mono: 114.042927, hydro: -3.5, grp: 'polar' },
+        D: { three: 'Asp', cn: '天冬氨酸', avg: 115.0874, mono: 115.026943, hydro: -3.5, grp: 'acid',  pka: 3.90,  sign: -1 },
+        C: { three: 'Cys', cn: '半胱氨酸', avg: 103.1429, mono: 103.009185, hydro:  2.5, grp: 'spec',  pka: 8.37,  sign: -1 },
+        E: { three: 'Glu', cn: '谷氨酸', avg: 129.1140, mono: 129.042593, hydro: -3.5, grp: 'acid',  pka: 4.07,  sign: -1 },
+        Q: { three: 'Gln', cn: '谷氨酰胺', avg: 128.1292, mono: 128.058578, hydro: -3.5, grp: 'polar' },
+        G: { three: 'Gly', cn: '甘氨酸', avg: 57.0513,  mono: 57.021464,  hydro: -0.4, grp: 'spec' },
+        H: { three: 'His', cn: '组氨酸', avg: 137.1393, mono: 137.058912, hydro: -3.2, grp: 'basic', pka: 6.04,  sign:  1 },
+        I: { three: 'Ile', cn: '异亮氨酸', avg: 113.1576, mono: 113.084064, hydro:  4.5, grp: 'hydro' },
+        L: { three: 'Leu', cn: '亮氨酸', avg: 113.1576, mono: 113.084064, hydro:  3.8, grp: 'hydro' },
+        K: { three: 'Lys', cn: '赖氨酸', avg: 128.1723, mono: 128.094963, hydro: -3.9, grp: 'basic', pka: 10.54, sign:  1 },
+        M: { three: 'Met', cn: '甲硫氨酸', avg: 131.1961, mono: 131.040485, hydro:  1.9, grp: 'hydro' },
+        F: { three: 'Phe', cn: '苯丙氨酸', avg: 147.1739, mono: 147.068414, hydro:  2.8, grp: 'hydro' },
+        P: { three: 'Pro', cn: '脯氨酸', avg: 97.1152,  mono: 97.052764,  hydro: -1.6, grp: 'spec' },
+        S: { three: 'Ser', cn: '丝氨酸', avg: 87.0773,  mono: 87.032028,  hydro: -0.8, grp: 'polar' },
+        T: { three: 'Thr', cn: '苏氨酸', avg: 101.1039, mono: 101.047679, hydro: -0.7, grp: 'polar' },
+        W: { three: 'Trp', cn: '色氨酸', avg: 186.2099, mono: 186.079313, hydro: -0.9, grp: 'hydro' },
+        Y: { three: 'Tyr', cn: '酪氨酸', avg: 163.1733, mono: 163.063329, hydro: -1.3, grp: 'polar', pka: 10.46, sign: -1 },
+        V: { three: 'Val', cn: '缬氨酸', avg: 99.1311,  mono: 99.068414,  hydro:  4.2, grp: 'hydro' }
+      };
+
+      const THREE_TO_ONE = {};
+      Object.entries(AA).forEach(([k, v]) => { THREE_TO_ONE[v.three.toUpperCase()] = k; });
+
+      const H2O_AVG = 18.01528;
+      const H2O_MONO = 18.010565;
+      const PROTON_MONO = 1.007276;
+
+      function parseSequence(raw) {
+        if (!raw || !raw.trim()) return { seq: [], ignored: [] };
+        // 去除 FASTA 标题行
+        const cleaned = raw.split(/\r?\n/).filter(line => !line.trim().startsWith('>')).join(' ').trim();
+        if (!cleaned) return { seq: [], ignored: [] };
+
+        // 判断是否为三字母输入：包含三字母词且按非字母切分后大部分是合法三字母码
+        const tokens = cleaned.split(/[^A-Za-z]+/).filter(Boolean);
+        const threeMatches = tokens.filter(tok => tok.length === 3 && THREE_TO_ONE[tok.toUpperCase()]);
+        const looksThree = tokens.length > 0 && (
+          (tokens.every(t => t.length === 3) && threeMatches.length >= Math.ceil(tokens.length * 0.6)) ||
+          (threeMatches.length >= 2 && threeMatches.length / tokens.length >= 0.7)
+        );
+
+        const seq = [];
+        const ignored = [];
+
+        if (looksThree) {
+          tokens.forEach(tok => {
+            const code = THREE_TO_ONE[tok.toUpperCase()];
+            if (code) seq.push(code);
+            else ignored.push(tok);
+          });
+        } else {
+          // 按单字母解析，忽略空白、数字、连字符
+          for (const ch of cleaned) {
+            if (/[\s0-9\-_,.;:()[\]/]/.test(ch)) continue;
+            const up = ch.toUpperCase();
+            if (AA[up]) seq.push(up);
+            else ignored.push(ch);
+          }
+        }
+        return { seq, ignored };
+      }
+
+      function netChargeAtPH(seq, pH, opts) {
+        let charge = 0;
+        if (!opts.cyclic && !opts.acet) {
+          // N-端氨基 pKa ~ 8.0 (通用多肽近似值)
+          charge += 1 / (1 + Math.pow(10, pH - 8.0));
+        }
+        if (!opts.cyclic && !opts.amid) {
+          // C-端羧基 pKa ~ 3.1
+          charge -= 1 / (1 + Math.pow(10, 3.1 - pH));
+        }
+        let freeCysBudget = Math.max(0, seq.filter(c => c === 'C').length - opts.ss * 2);
+        for (const ch of seq) {
+          const info = AA[ch];
+          if (!info.pka) continue;
+          if (ch === 'C') {
+            if (freeCysBudget <= 0) continue;
+            freeCysBudget--;
+          }
+          if (info.sign > 0) {
+            charge += 1 / (1 + Math.pow(10, pH - info.pka));
+          } else {
+            charge -= 1 / (1 + Math.pow(10, info.pka - pH));
+          }
+        }
+        return charge;
+      }
+
+      function calcPI(seq, opts) {
+        let lo = 0, hi = 14;
+        for (let i = 0; i < 40; i++) {
+          const mid = (lo + hi) / 2;
+          if (netChargeAtPH(seq, mid, opts) > 0) lo = mid;
+          else hi = mid;
+        }
+        return (lo + hi) / 2;
+      }
+
+      const inputEl = document.getElementById('seq-input');
+      const acetEl = document.getElementById('mod-acet');
+      const amidEl = document.getElementById('mod-amid');
+      const cyclicEl = document.getElementById('mod-cyclic');
+      const ssEl = document.getElementById('mod-ss');
+      const sepEl = document.getElementById('sep-select');
+      const warnEl = document.getElementById('parse-warn');
+
+      let out1Str = '', out3Str = '', out3UStr = '', outCnStr = '';
+
+      function update() {
+        const { seq, ignored } = parseSequence(inputEl.value);
+        if (ignored.length) {
+          warnEl.style.display = 'block';
+          warnEl.textContent = `已忽略 ${ignored.length} 个非标准字符/片段：${[...new Set(ignored)].slice(0, 12).join(', ')}`;
+        } else {
+          warnEl.style.display = 'none';
+        }
+
+        const cyclic = cyclicEl.checked;
+        acetEl.disabled = cyclic;
+        amidEl.disabled = cyclic;
+        if (cyclic) { acetEl.checked = false; amidEl.checked = false; }
+
+        const cysCount = seq.filter(c => c === 'C').length;
+        const maxSS = Math.floor(cysCount / 2);
+        let ss = Math.max(0, parseInt(ssEl.value, 10) || 0);
+        if (ss > maxSS) ss = maxSS;
+
+        if (!seq.length) {
+          ['stat-mw', 'stat-mono', 'stat-len', 'stat-pi', 'stat-ext', 'stat-gravy', 'stat-mz'].forEach(id => {
+            document.getElementById(id).textContent = '—';
+          });
+          document.getElementById('stat-cys').textContent = '—';
+          document.getElementById('stat-charge').textContent = 'pH 7.4 净电荷: —';
+          document.getElementById('stat-a280').textContent = '1 mg/mL A₂₈₀ ≈ —';
+          document.getElementById('out-1').textContent = '—';
+          document.getElementById('out-3').textContent = '—';
+          document.getElementById('out-cn').textContent = '—';
+          document.getElementById('aa-colored').innerHTML = '';
+          document.getElementById('comp-bar').innerHTML = '';
+          document.getElementById('comp-summary').textContent = '';
+          return;
+        }
+
+        const opts = { acet: acetEl.checked, amid: amidEl.checked, cyclic, ss };
+
+        let avg = cyclic ? 0 : H2O_AVG;
+        let mono = cyclic ? 0 : H2O_MONO;
+        let hydroSum = 0;
+        let nW = 0, nY = 0;
+        const grpCounts = { hydro: 0, polar: 0, basic: 0, acid: 0, spec: 0 };
+
+        seq.forEach(c => {
+          const info = AA[c];
+          avg += info.avg;
+          mono += info.mono;
+          hydroSum += info.hydro;
+          if (c === 'W') nW++;
+          if (c === 'Y') nY++;
+          grpCounts[info.grp]++;
+        });
+
+        if (opts.acet) { avg += 42.0367; mono += 42.010565; }
+        if (opts.amid) { avg -= 0.9847;  mono -= 0.984016; }
+        if (opts.ss > 0) {
+          avg -= opts.ss * 2.01588;
+          mono -= opts.ss * 2.01565;
+        }
+
+        const pi = calcPI(seq, opts);
+        const charge74 = netChargeAtPH(seq, 7.4, opts);
+        const gravy = hydroSum / seq.length;
+        const ext = nW * 5500 + nY * 1490 + opts.ss * 125;
+        const a280 = avg > 0 ? ext / avg : 0;
+
+        document.getElementById('stat-mw').textContent = avg.toFixed(2);
+        document.getElementById('stat-mono').textContent = mono.toFixed(4);
+        document.getElementById('stat-len').textContent = seq.length + ' aa';
+        document.getElementById('stat-cys').textContent = `Cys: ${cysCount} 个（可形成最多 ${maxSS} 对 S-S）`;
+        document.getElementById('stat-pi').textContent = pi.toFixed(2);
+        document.getElementById('stat-charge').textContent = `pH 7.4 净电荷: ${charge74 >= 0 ? '+' : ''}${charge74.toFixed(2)}`;
+        document.getElementById('stat-ext').textContent = ext.toLocaleString('zh-CN');
+        document.getElementById('stat-a280').textContent = `1 mg/mL A₂₈₀ ≈ ${a280.toFixed(3)}`;
+        document.getElementById('stat-gravy').textContent = (gravy >= 0 ? '+' : '') + gravy.toFixed(3);
+        document.getElementById('stat-gravy-sub').textContent = gravy > 0.2 ? '整体偏疏水' : (gravy < -0.2 ? '整体偏亲水（水溶性较好）' : '亲疏水较均衡');
+
+        const mz1 = mono + PROTON_MONO;
+        const mz2 = (mono + 2 * PROTON_MONO) / 2;
+        const mz3 = (mono + 3 * PROTON_MONO) / 3;
+        document.getElementById('stat-mz').textContent = `${mz1.toFixed(2)} / ${mz2.toFixed(2)} / ${mz3.toFixed(2)}`;
+
+        // 跨页联动：带入分子量去配液页
+        const prefix = opts.cyclic ? 'cyclo(' : (opts.acet ? 'Ac-' : '');
+        const suffix = opts.cyclic ? ')' : (opts.amid ? '-NH2' : '');
+        const shortName = `Peptide_${seq.length}aa`;
+        document.getElementById('link-dilution').href = `dilution.html?mw=${encodeURIComponent(avg.toFixed(2))}&name=${encodeURIComponent(shortName)}`;
+
+        // 转换输出
+        const sep = sepEl.value;
+        out1Str = prefix + seq.join('') + suffix;
+        out3Str = prefix + seq.map(c => AA[c].three).join(sep) + suffix;
+        out3UStr = prefix + seq.map(c => AA[c].three.toUpperCase()).join(sep) + suffix;
+        outCnStr = seq.map(c => AA[c].cn).join(' - ');
+
+        document.getElementById('out-1').textContent = out1Str;
+        document.getElementById('out-3').textContent = out3Str;
+        document.getElementById('out-cn').textContent = outCnStr;
+
+        // 组成条形图
+        const colors = { hydro: '#f59e0b', polar: '#10b981', basic: '#3b82f6', acid: '#ef4444', spec: '#8b5cf6' };
+        const names = { hydro: '疏水', polar: '极性', basic: '碱性', acid: '酸性', spec: '特殊(C/G/P)' };
+        document.getElementById('comp-bar').innerHTML = Object.keys(grpCounts).map(k => {
+          const pct = (grpCounts[k] / seq.length) * 100;
+          return pct > 0 ? `<div style="width:${pct}%;background:${colors[k]};" title="${names[k]}: ${grpCounts[k]} (${pct.toFixed(1)}%)"></div>` : '';
+        }).join('');
+
+        document.getElementById('comp-summary').textContent = Object.keys(grpCounts)
+          .map(k => `${names[k]} ${grpCounts[k]} (${((grpCounts[k] / seq.length) * 100).toFixed(1)}%)`)
+          .join('  ·  ');
+
+        document.getElementById('aa-colored').innerHTML = seq.map((c, idx) =>
+          `<span class="aa-tok aa-${AA[c].grp}" title="#${idx + 1} ${AA[c].three} (${AA[c].cn})">${c}</span>`
+        ).join('');
+      }
+
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          inputEl.value = btn.dataset.preset;
+          if (btn.dataset.mod === 'oxytocin') {
+            acetEl.checked = false;
+            amidEl.checked = true;
+            cyclicEl.checked = false;
+            ssEl.value = 1;
+          } else {
+            acetEl.checked = false;
+            amidEl.checked = false;
+            cyclicEl.checked = false;
+            ssEl.value = 0;
+          }
+          update();
+        });
+      });
+
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        inputEl.value = '';
+        ssEl.value = 0;
+        acetEl.checked = false;
+        amidEl.checked = false;
+        cyclicEl.checked = false;
+        update();
+      });
+
+      [inputEl, acetEl, amidEl, cyclicEl, ssEl, sepEl].forEach(el => {
+        el.addEventListener('input', update);
+        el.addEventListener('change', update);
+      });
+
+      document.getElementById('copy-1').addEventListener('click', () => window.PharmaDesk.copyText(out1Str, '单字母序列已复制 ✓'));
+      document.getElementById('copy-3').addEventListener('click', () => window.PharmaDesk.copyText(out3Str, '三字母序列已复制 ✓'));
+      document.getElementById('copy-3u').addEventListener('click', () => window.PharmaDesk.copyText(out3UStr, '全大写三字母已复制 ✓'));
+      document.getElementById('copy-cn').addEventListener('click', () => window.PharmaDesk.copyText(outCnStr, '中文序列已复制 ✓'));
+
+      // 支持从核酸翻译页通过 URL 参数 ?seq=... 自动带入序列
+      const paramSeq = window.PharmaDesk.getParam('seq');
+      inputEl.value = paramSeq && paramSeq.trim() ? paramSeq.trim() : 'HAEGTFTSDVSSYLEGQAAKEFIAWLVKGRG';
+      if (paramSeq && paramSeq.trim()) {
+        window.PharmaDesk.showToast('已从上游工具自动带入翻译序列 ✓');
+      }
+      update();
+    })();
+  </script>
+</body>
+</html>

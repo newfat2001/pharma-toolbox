@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="sudoku">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数独挑战 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .sudoku-layout {
+      display: grid;
+      grid-template-columns: minmax(290px, 480px) minmax(240px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .sudoku-layout { grid-template-columns: 1fr; }
+    }
+
+    .board-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-width: 470px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      border: 2.5px solid var(--text);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-elevated);
+      user-select: none;
+    }
+
+    .scell {
+      position: relative;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: clamp(18px, 3vw, 24px);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.08s ease;
+      background: var(--bg-elevated);
+      color: var(--accent);
+    }
+    .scell.given {
+      color: var(--text);
+      font-weight: 800;
+    }
+    .scell.br { border-right: 2px solid var(--text); }
+    .scell.bb { border-bottom: 2px solid var(--text); }
+    .scell.nr { border-right: none; }
+    .scell.nb { border-bottom: none; }
+
+    .scell.peer { background: var(--bg-subtle); }
+    .scell.same { background: color-mix(in srgb, var(--accent) 22%, var(--bg-elevated)); }
+    .scell.selected {
+      background: color-mix(in srgb, var(--accent) 34%, var(--bg-elevated));
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+      z-index: 2;
+    }
+    .scell.conflict {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .notes-grid {
+      position: absolute;
+      inset: 2px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      pointer-events: none;
+    }
+    .notes-grid span {
+      font-size: clamp(8px, 1.3vw, 10px);
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .num-btn {
+      height: 48px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+    .num-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .num-btn .rem { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+    .num-btn.done { opacity: 0.35; }
+
+    .win-banner {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 700;
+      display: none;
+      margin-bottom: 12px;
+    }
+    .win-banner.show { display: block; }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🔢 数独挑战</h1>
+        <p>每局随机生成保证唯一解；支持候选数笔记模式（快捷键 N）、行列宫高亮、冲突实时标红、方向键移动与键盘 1–9 快速填数。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:18px;">
+      <div class="stat-box">
+        <span class="stat-label">当前难度</span>
+        <span class="stat-value" style="font-size:18px;" id="sd-diff-lbl">中等</span>
+      </div>
+      <div class="stat-box highlight">
+        <span class="stat-label">本局用时</span>
+        <span class="stat-value" id="sd-timer">00:00</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">剩余空格</span>
+        <span class="stat-value" id="sd-left">—</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">该难度最佳纪录</span>
+        <span class="stat-value" style="font-size:18px;" id="sd-best">—</span>
+      </div>
+    </div>
+
+    <div class="sudoku-layout">
+      <div class="card">
+        <div class="win-banner" id="sd-win">🎉 恭喜完美通关！逻辑满分！</div>
+        <div class="board-wrap" id="sd-board"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>操作面板</span>
+          <select class="select" id="sd-diff" style="padding:5px 10px;font-size:13px;">
+            <option value="easy">简单 (38 已知)</option>
+            <option value="medium" selected>中等 (31 已知)</option>
+            <option value="hard">困难 (26 已知)</option>
+          </select>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button type="button" class="btn btn-primary" id="btn-new">新开一局</button>
+          <button type="button" class="btn" id="btn-note">✏️ 笔记模式: 关 (N)</button>
+        </div>
+
+        <div class="numpad" id="sd-numpad"></div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-sm" id="btn-erase">⌫ 擦除</button>
+          <button type="button" class="btn btn-sm" id="btn-undo">↩ 撤销</button>
+          <button type="button" class="btn btn-soft btn-sm" id="btn-hint">💡 提示一格</button>
+          <button type="button" class="btn btn-sm" id="btn-reset">重置本局</button>
+        </div>
+
+        <div class="callout" style="margin-top:14px;">
+          <span>⌨️ 快捷键：方向键移动选格，数字键 <code>1–9</code> 填数，<code>Backspace</code> 擦除，<code>N</code> 切换候选笔记模式。</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      const DIFF_MAP = {
+        easy:   { label: '简单', clues: 38 },
+        medium: { label: '中等', clues: 31 },
+        hard:   { label: '困难', clues: 26 }
+      };
+
+      let solution = [];
+      let given = [];
+      let board = [];
+      let notes = [];
+      let history = [];
+      let selR = 0, selC = 0;
+      let noteMode = false;
+      let solved = false;
+      let startTs = Date.now();
+      let timerId = null;
+
+      function shuffle(a) {
+        const arr = a.slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function isValid(g, r, c, v) {
+        for (let i = 0; i < 9; i++) {
+          if (g[r][i] === v || g[i][c] === v) return false;
+        }
+        const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+        for (let i = 0; i < 3; i++)
+          for (let j = 0; j < 3; j++)
+            if (g[br + i][bc + j] === v) return false;
+        return true;
+      }
+
+      function fillGrid(g) {
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            if (g[r][c] === 0) {
+              for (const v of shuffle([1,2,3,4,5,6,7,8,9])) {
+                if (isValid(g, r, c, v)) {
+                  g[r][c] = v;
+                  if (fillGrid(g)) return true;
+                  g[r][c] = 0;
+                }
+              }
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      function countSolutions(g, limit) {
+        let bestR = -1, bestC = -1, bestCands = null;
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            if (g[r][c] === 0) {
+              const cands = [];
+              for (let v = 1; v <= 9; v++) if (isValid(g, r, c, v)) cands.push(v);
+              if (!cands.length) return 0;
+              if (!bestCands || cands.length < bestCands.length) {
+                bestR = r; bestC = c; bestCands = cands;
+                if (cands.length === 1) break;
+              }
+            }
+          }
+          if (bestCands && bestCands.length === 1) break;
+        }
+        if (bestR === -1) return 1;
+        let count = 0;
+        for (const v of bestCands) {
+          g[bestR][bestC] = v;
+          count += countSolutions(g, limit - count);
+          g[bestR][bestC] = 0;
+          if (count >= limit) return count;
+        }
+        return count;
+      }
+
+      function generatePuzzle(clues) {
+        const full = Array.from({ length: 9 }, () => Array(9).fill(0));
+        fillGrid(full);
+        const puz = full.map(r => r.slice());
+        const cells = shuffle(Array.from({ length: 81 }, (_, i) => i));
+        let filled = 81;
+        for (const idx of cells) {
+          if (filled <= clues) break;
+          const r = Math.floor(idx / 9), c = idx % 9;
+          const backup = puz[r][c];
+          puz[r][c] = 0;
+          const copy = puz.map(row => row.slice());
+          if (countSolutions(copy, 2) === 1) {
+            filled--;
+          } else {
+            puz[r][c] = backup;
+          }
+        }
+        return { full, puz };
+      }
+
+      function fmtTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function bestKey() {
+        return 'pharmadesk_sudoku_best_' + document.getElementById('sd-diff').value;
+      }
+
+      function renderBest() {
+        const b = localStorage.getItem(bestKey());
+        document.getElementById('sd-best').textContent = b ? fmtTime(parseInt(b, 10)) : '—';
+      }
+
+      function newGame() {
+        const diffKey = document.getElementById('sd-diff').value;
+        const cfg = DIFF_MAP[diffKey];
+        document.getElementById('sd-diff-lbl').textContent = cfg.label;
+        const { full, puz } = generatePuzzle(cfg.clues);
+        solution = full;
+        given = puz.map(r => r.map(v => v !== 0));
+        board = puz.map(r => r.slice());
+        notes = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+        history = [];
+        solved = false;
+        selR = 0; selC = 0;
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            if (!given[r][c]) { selR = r; selC = c; r = 9; break; }
+          }
+        }
+        document.getElementById('sd-win').classList.remove('show');
+        renderBest();
+        startTs = Date.now();
+        clearInterval(timerId);
+        document.getElementById('sd-timer').textContent = '00:00';
+        timerId = setInterval(() => {
+          if (!solved) document.getElementById('sd-timer').textContent = fmtTime(Math.floor((Date.now() - startTs) / 1000));
+        }, 500);
+        renderAll();
+      }
+
+      function hasConflict(r, c) {
+        const v = board[r][c];
+        if (!v) return false;
+        for (let i = 0; i < 9; i++) {
+          if (i !== c && board[r][i] === v) return true;
+          if (i !== r && board[i][c] === v) return true;
+        }
+        const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+        for (let i = 0; i < 3; i++)
+          for (let j = 0; j < 3; j++)
+            if ((br + i !== r || bc + j !== c) && board[br + i][bc + j] === v) return true;
+        return false;
+      }
+
+      function checkWin() {
+        for (let r = 0; r < 9; r++)
+          for (let c = 0; c < 9; c++)
+            if (board[r][c] !== solution[r][c]) return false;
+        return true;
+      }
+
+      function renderAll() {
+        const bEl = document.getElementById('sd-board');
+        const selVal = board[selR][selC];
+        let emptyCnt = 0;
+        const counts = Array(10).fill(0);
+
+        let html = '';
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const v = board[r][c];
+            if (v === 0) emptyCnt++;
+            else counts[v]++;
+            const cls = ['scell'];
+            if (given[r][c]) cls.push('given');
+            if (c === 2 || c === 5) cls.push('br');
+            if (r === 2 || r === 5) cls.push('bb');
+            if (c === 8) cls.push('nr');
+            if (r === 8) cls.push('nb');
+
+            const isSel = r === selR && c === selC;
+            const isPeer = r === selR || c === selC || (Math.floor(r / 3) === Math.floor(selR / 3) && Math.floor(c / 3) === Math.floor(selC / 3));
+            if (isSel) cls.push('selected');
+            else if (selVal && v === selVal) cls.push('same');
+            else if (isPeer) cls.push('peer');
+            if (hasConflict(r, c)) cls.push('conflict');
+
+            let inner = v ? String(v) : '';
+            if (!v && notes[r][c].size > 0) {
+              inner = '<div class="notes-grid">' +
+                [1,2,3,4,5,6,7,8,9].map(n => `<span>${notes[r][c].has(n) ? n : ''}</span>`).join('') +
+                '</div>';
+            }
+            html += `<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}">${inner}</div>`;
+          }
+        }
+        bEl.innerHTML = html;
+        document.getElementById('sd-left').textContent = emptyCnt;
+
+        // 数字键盘剩余计数
+        const padEl = document.getElementById('sd-numpad');
+        padEl.innerHTML = [1,2,3,4,5,6,7,8,9].map(n => {
+          const rem = Math.max(0, 9 - counts[n]);
+          return `<button type="button" class="num-btn ${rem === 0 ? 'done' : ''}" data-n="${n}"><span>${n}</span><span class="rem">余 ${rem}</span></button>`;
+        }).join('');
+      }
+
+      function pushUndo() {
+        history.push({
+          board: board.map(r => r.slice()),
+          notes: notes.map(r => r.map(s => new Set(s)))
+        });
+        if (history.length > 50) history.shift();
+      }
+
+      function inputDigit(n) {
+        if (solved || given[selR][selC]) return;
+        pushUndo();
+        if (noteMode) {
+          if (board[selR][selC] !== 0) board[selR][selC] = 0;
+          if (notes[selR][selC].has(n)) notes[selR][selC].delete(n);
+          else notes[selR][selC].add(n);
+        } else {
+          board[selR][selC] = n;
+          notes[selR][selC].clear();
+          // 自动清除同行同列同宫的该候选笔记
+          const br = Math.floor(selR / 3) * 3, bc = Math.floor(selC / 3) * 3;
+          for (let i = 0; i < 9; i++) { notes[selR][i].delete(n); notes[i][selC].delete(n); }
+          for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) notes[br + i][bc + j].delete(n);
+        }
+        if (checkWin()) {
+          solved = true;
+          clearInterval(timerId);
+          const sec = Math.floor((Date.now() - startTs) / 1000);
+          document.getElementById('sd-win').classList.add('show');
+          const prevBest = parseInt(localStorage.getItem(bestKey()) || '999999', 10);
+          if (sec < prevBest) {
+            localStorage.setItem(bestKey(), String(sec));
+            renderBest();
+          }
+        }
+        renderAll();
+      }
+
+      function eraseCell() {
+        if (solved || given[selR][selC]) return;
+        pushUndo();
+        board[selR][selC] = 0;
+        notes[selR][selC].clear();
+        renderAll();
+      }
+
+      function toggleNoteMode() {
+        noteMode = !noteMode;
+        const btn = document.getElementById('btn-note');
+        btn.textContent = noteMode ? '✏️ 笔记模式: 开 (N)' : '✏️ 笔记模式: 关 (N)';
+        btn.classList.toggle('btn-soft', noteMode);
+      }
+
+      document.getElementById('sd-board').addEventListener('click', (e) => {
+        const cell = e.target.closest('.scell');
+        if (!cell) return;
+        selR = parseInt(cell.dataset.r, 10);
+        selC = parseInt(cell.dataset.c, 10);
+        renderAll();
+      });
+      document.getElementById('sd-numpad').addEventListener('click', (e) => {
+        const btn = e.target.closest('.num-btn');
+        if (btn) inputDigit(parseInt(btn.dataset.n, 10));
+      });
+      document.getElementById('btn-new').addEventListener('click', newGame);
+      document.getElementById('sd-diff').addEventListener('change', newGame);
+      document.getElementById('btn-note').addEventListener('click', toggleNoteMode);
+      document.getElementById('btn-erase').addEventListener('click', eraseCell);
+      document.getElementById('btn-undo').addEventListener('click', () => {
+        if (!history.length || solved) return;
+        const prev = history.pop();
+        board = prev.board;
+        notes = prev.notes;
+        renderAll();
+      });
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        if (solved) return;
+        pushUndo();
+        for (let r = 0; r < 9; r++)
+          for (let c = 0; c < 9; c++) {
+            if (!given[r][c]) board[r][c] = 0;
+            notes[r][c].clear();
+          }
+        renderAll();
+      });
+      document.getElementById('btn-hint').addEventListener('click', () => {
+        if (solved) return;
+        let r = selR, c = selC;
+        if (board[r][c] === solution[r][c]) {
+          let found = false;
+          for (let i = 0; i < 9 && !found; i++)
+            for (let j = 0; j < 9 && !found; j++)
+              if (board[i][j] !== solution[i][j]) { r = i; c = j; found = true; }
+          if (!found) return;
+        }
+        selR = r; selC = c;
+        const wasNote = noteMode;
+        noteMode = false;
+        inputDigit(solution[r][c]);
+        noteMode = wasNote;
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (/^[1-9]$/.test(e.key)) { e.preventDefault(); inputDigit(parseInt(e.key, 10)); }
+        else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { e.preventDefault(); eraseCell(); }
+        else if (e.key.toLowerCase() === 'n') { e.preventDefault(); toggleNoteMode(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); selR = (selR + 8) % 9; renderAll(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); selR = (selR + 1) % 9; renderAll(); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); selC = (selC + 8) % 9; renderAll(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); selC = (selC + 1) % 9; renderAll(); }
+      });
+
+      newGame();
+    })();
+  </script>
+</body>
+</html>

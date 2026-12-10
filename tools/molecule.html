@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="molecule">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>结构式绘制 &amp; 分子量计算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+
+    .editor-shell {
+      position: relative;
+      width: 100%;
+      height: 410px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .editor-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #ffffff;
+      color: #475569;
+      font-size: 14px;
+      z-index: 5;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .svg-preview-box {
+      min-height: 210px;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border-strong);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    .svg-preview-box svg {
+      max-width: 100%;
+      max-height: 220px;
+      height: auto;
+    }
+
+    .ro5-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .ro5-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .formula-sub sub {
+      font-size: 0.72em;
+    }
+
+    .elem-bar {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>⬡ 结构式绘制 &amp; 分子量计算</h1>
+        <p>手绘化学结构式 / SMILES 互转、导出透明底高清配图、实时计算类药性与 Lipinski 五规则；内置 100% 离线分子式分子量计算器。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="draw">结构式绘制 &amp; SMILES / 类药性</button>
+      <button type="button" class="tab-btn" data-tab="formula">分子式精确分子量（纯离线 0 依赖）</button>
+    </div>
+
+    <!-- Tab 1: 结构式绘制 + SMILES + 类药性 -->
+    <section class="mode-panel active" id="panel-draw">
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-title">
+          <span>快速载入明星药 / 名称查询</span>
+          <span class="badge badge-accent" id="ocl-status">正在加载化学引擎…</span>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:12px;">
+          <button type="button" class="chip" data-smiles="CC(=O)Oc1ccccc1C(=O)O" data-name="阿司匹林 Aspirin">阿司匹林</button>
+          <button type="button" class="chip" data-smiles="CN1C=NC2=C1C(=O)N(C(=O)N2C)C" data-name="咖啡因 Caffeine">咖啡因</button>
+          <button type="button" class="chip" data-smiles="CC(C)Cc1ccc(C(C)C(=O)O)cc1" data-name="布洛芬 Ibuprofen">布洛芬</button>
+          <button type="button" class="chip" data-smiles="COc1cc(N(C)CCN(C)C)c(NC(=O)C=C)cc1Nc2nccc(n2)c3cn(C)c4ccccc34" data-name="奥希替尼 Osimertinib">奥希替尼</button>
+          <button type="button" class="chip" data-smiles="CC(=O)c1c(C)c2cnc(Nc3ccc(cn3)N4CCNCC4)nc2n(C5CCCC5)c1=O" data-name="哌柏西利 Palbociclib">哌柏西利</button>
+          <button type="button" class="chip" data-smiles="CC(C)c1ncccc1-c2c(F)cc(O)cc2" data-name="联芳基骨架示例">联芳基骨架</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="field" style="margin-bottom:0;">
+            <label>SMILES 双向同步 <span class="field-hint">修改后按回车或点击解析</span></label>
+            <div class="input-group">
+              <input type="text" class="input mono" id="smiles-input" value="CC(=O)Oc1ccccc1C(=O)O" placeholder="粘贴 SMILES 字符串...">
+              <button type="button" class="btn btn-primary" id="btn-parse-smiles">解析到画板</button>
+              <button type="button" class="btn" id="btn-copy-smiles">复制</button>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>按英文药名查 PubChem <span class="field-hint">联网自动拉取 SMILES</span></label>
+            <div class="input-group">
+              <input type="text" class="input" id="pubchem-name" placeholder="如 Sotorasib / Metformin / Imatinib">
+              <button type="button" class="btn btn-soft" id="btn-pubchem">查 PubChem</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- 左侧：结构式画板 -->
+        <div class="card">
+          <div class="card-title">
+            <span>交互式化学结构式画板</span>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btn-clear-editor">清空画板</button>
+            </div>
+          </div>
+          <div class="editor-shell">
+            <div class="editor-loading" id="editor-loading">
+              <div>正在加载 OpenChemLib 前端化学引擎…</div>
+              <div style="font-size:12px;color:#64748b;">首次加载约 1~2 秒，如处于离线状态可切换到上方「分子式精确分子量」标签页使用。</div>
+            </div>
+            <div id="ocl-editor" style="width:100%;height:100%;"></div>
+          </div>
+          <div style="margin-top:8px;font-size:12px;color:var(--text-muted);">
+            提示：左侧工具栏可画键、苯环、常见杂原子和手性键，修改画板后右侧理化性质与配图自动实时更新。
+          </div>
+        </div>
+
+        <!-- 右侧：SVG 配图 + 理化性质 + Lipinski -->
+        <div style="display:flex;flex-direction:column;gap:18px;">
+          <div class="card">
+            <div class="card-title">
+              <span>高清 2D 配图导出</span>
+              <div class="btn-row">
+                <button type="button" class="btn btn-soft btn-sm" id="btn-dl-svg">下载 SVG</button>
+                <button type="button" class="btn btn-sm" id="btn-dl-png">下载高清 PNG</button>
+                <button type="button" class="btn btn-sm" id="btn-copy-svg">复制 SVG</button>
+              </div>
+            </div>
+            <div class="svg-preview-box" id="svg-preview">
+              <span style="color:#94a3b8;font-size:13px;">等待结构式解析…</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>理化性质 &amp; Lipinski 五规则</span>
+              <a class="btn btn-soft btn-sm" id="mol-link-dilution" href="dilution.html">带入分子量去配液 →</a>
+            </div>
+
+            <div class="grid-3" style="margin-bottom:10px;">
+              <div class="stat-box highlight">
+                <span class="stat-label">分子量 (MW)</span>
+                <span class="stat-value" id="mol-mw">—</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">精确质量 (Exact)</span>
+                <span class="stat-value" id="mol-exact">—</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">分子式</span>
+                <span class="stat-value formula-sub" style="font-size:17px;" id="mol-formula">—</span>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="stat-box">
+                <span class="stat-label">cLogP</span>
+                <span class="stat-value" id="mol-logp">—</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">TPSA (Å²)</span>
+                <span class="stat-value" id="mol-tpsa">—</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">可旋转键 / 水溶性 logS</span>
+                <span class="stat-value" style="font-size:16px;" id="mol-rot">—</span>
+              </div>
+            </div>
+
+            <div class="ro5-grid" id="ro5-grid">
+              <div class="ro5-item"><span>MW ≤ 500</span><span class="badge" id="ro5-mw">—</span></div>
+              <div class="ro5-item"><span>cLogP ≤ 5</span><span class="badge" id="ro5-logp">—</span></div>
+              <div class="ro5-item"><span>氢键供体 HBD ≤ 5</span><span class="badge" id="ro5-hbd">—</span></div>
+              <div class="ro5-item"><span>氢键受体 HBA ≤ 10</span><span class="badge" id="ro5-hba">—</span></div>
+            </div>
+            <div id="ro5-summary" style="margin-top:10px;font-size:13px;color:var(--text-secondary);"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 100% 离线分子式计算器 -->
+    <section class="mode-panel" id="panel-formula">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>输入化学分子式</span>
+            <span class="badge badge-green">100% 离线可用</span>
+          </div>
+          <div class="field">
+            <label>分子式 <span class="field-hint">支持括号、方括号、水合物/盐（如 · 或 .）及氘 D</span></label>
+            <input type="text" class="input mono" id="mf-input" value="C9H8O4" placeholder="如 C9H8O4、Ca(OH)2、CuSO4·5H2O">
+          </div>
+          <div class="btn-row" style="margin-bottom:14px;">
+            <button type="button" class="chip mf-preset" data-mf="C9H8O4">阿司匹林 C9H8O4</button>
+            <button type="button" class="chip mf-preset" data-mf="C28H33N7O2">奥希替尼 C28H33N7O2</button>
+            <button type="button" class="chip mf-preset" data-mf="CuSO4·5H2O">五水硫酸铜</button>
+            <button type="button" class="chip mf-preset" data-mf="C18H21NO3.HCl">盐酸盐示例</button>
+            <button type="button" class="chip mf-preset" data-mf="K3[Fe(CN)6]">铁氰化钾</button>
+          </div>
+          <div id="mf-err" style="color:var(--red);font-size:13px;display:none;margin-bottom:10px;"></div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">平均分子量 (Avg MW)</span>
+              <span class="stat-value" id="mf-avg">—</span>
+              <span class="stat-sub">g/mol (IUPAC 标准原子量)</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">单同位素质量 (Exact Mass)</span>
+              <span class="stat-value" id="mf-mono">—</span>
+              <span class="stat-sub">Da (质谱 M)</span>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="stat-box">
+              <span class="stat-label">标准 Hill 分子式</span>
+              <span class="stat-value formula-sub" style="font-size:18px;" id="mf-hill">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">总原子数 / 重原子数</span>
+              <span class="stat-value" style="font-size:18px;" id="mf-atoms">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>元素质量百分比（元素分析）</span>
+            <a class="btn btn-soft btn-sm" id="mf-link-dilution" href="dilution.html">带入分子量去配液 →</a>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>元素</th>
+                  <th class="num">原子数</th>
+                  <th class="num">贡献质量</th>
+                  <th class="num">质量占比</th>
+                  <th style="width:90px;">比例</th>
+                </tr>
+              </thead>
+              <tbody id="mf-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      // ---- Tab 切换 ----
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      function formatFormulaHTML(str) {
+        if (!str) return '—';
+        return str.replace(/([A-Za-z\]\)])(\d+)/g, '$1<sub>$2</sub>');
+      }
+
+      // =====================================================================
+      // 模块 A：100% 离线分子式解析器（完整元素周期表 + 括号/水合物支持）
+      // =====================================================================
+      // 格式：[平均原子量, 主同位素精确质量]
+      const ELEMENTS = {
+        H: [1.008, 1.007825], D: [2.014102, 2.014102], He: [4.002602, 4.002603],
+        Li: [6.94, 7.016004], Be: [9.012183, 9.012182], B: [10.81, 11.009305],
+        C: [12.011, 12.0], N: [14.007, 14.003074], O: [15.999, 15.994915],
+        F: [18.998403, 18.998403], Ne: [20.1797, 19.99244], Na: [22.989769, 22.98977],
+        Mg: [24.305, 23.985042], Al: [26.981538, 26.981538], Si: [28.085, 27.976927],
+        P: [30.973762, 30.973762], S: [32.06, 31.972071], Cl: [35.45, 34.968853],
+        Ar: [39.948, 39.962383], K: [39.0983, 38.963707], Ca: [40.078, 39.962591],
+        Sc: [44.955908, 44.95591], Ti: [47.867, 47.947947], V: [50.9415, 50.943964],
+        Cr: [51.9961, 51.940512], Mn: [54.938044, 54.93805], Fe: [55.845, 55.934942],
+        Co: [58.933194, 58.9332], Ni: [58.6934, 57.935348], Cu: [63.546, 62.929601],
+        Zn: [65.38, 63.929147], Ga: [69.723, 68.925581], Ge: [72.63, 73.921178],
+        As: [74.921595, 74.921596], Se: [78.971, 79.916522], Br: [79.904, 78.918338],
+        Kr: [83.798, 83.911507], Rb: [85.4678, 84.911789], Sr: [87.62, 87.905614],
+        Y: [88.90584, 88.905848], Zr: [91.224, 89.904704], Nb: [92.90637, 92.906378],
+        Mo: [95.95, 97.905408], Tc: [98.0, 97.907216], Ru: [101.07, 101.90435],
+        Rh: [102.9055, 102.905504], Pd: [106.42, 105.903483], Ag: [107.8682, 106.905093],
+        Cd: [112.414, 113.903358], In: [114.818, 114.903878], Sn: [118.71, 119.902197],
+        Sb: [121.76, 120.903818], Te: [127.6, 129.906223], I: [126.90447, 126.904468],
+        Xe: [131.293, 131.904154], Cs: [132.90545, 132.905447], Ba: [137.327, 137.905241],
+        La: [138.90547, 138.906348], Ce: [140.116, 139.905434], Pr: [140.90766, 140.907648],
+        Nd: [144.242, 141.907719], Sm: [150.36, 151.919728], Eu: [151.964, 152.921226],
+        Gd: [157.25, 157.924101], Tb: [158.92535, 158.925343], Dy: [162.5, 163.929171],
+        Ho: [164.93033, 164.930319], Er: [167.259, 165.93029], Tm: [168.93422, 168.934211],
+        Yb: [173.045, 173.938858], Lu: [174.9668, 174.940768], Hf: [178.49, 179.946549],
+        Ta: [180.94788, 180.947996], W: [183.84, 183.950933], Re: [186.207, 186.955751],
+        Os: [190.23, 191.961479], Ir: [192.217, 192.962924], Pt: [195.084, 194.964774],
+        Au: [196.96657, 196.966552], Hg: [200.592, 201.970626], Tl: [204.38, 204.974412],
+        Pb: [207.2, 207.976636], Bi: [208.9804, 208.980383], Ra: [226.0, 226.025403],
+        Th: [232.0377, 232.03805], U: [238.02891, 238.050783]
+      };
+
+      function parseChemicalFormula(raw) {
+        const cleaned = raw.replace(/\s+/g, '');
+        if (!cleaned) throw new Error('请输入分子式');
+        const parts = cleaned.split(/[·•.*]/);
+        const total = {};
+
+        for (const part of parts) {
+          if (!part) continue;
+          let idx = 0;
+          let coeff = 1;
+          const m = part.match(/^(\d+(?:\.\d+)?)/);
+          if (m) {
+            coeff = parseFloat(m[1]);
+            idx = m[1].length;
+          }
+
+          function parseGroup(endChar) {
+            const counts = {};
+            while (idx < part.length) {
+              const ch = part[idx];
+              if (endChar && ch === endChar) {
+                idx++;
+                return counts;
+              }
+              if (ch === '(' || ch === '[') {
+                idx++;
+                const sub = parseGroup(ch === '(' ? ')' : ']');
+                const numM = part.slice(idx).match(/^(\d+(?:\.\d+)?)/);
+                const mult = numM ? parseFloat(numM[1]) : 1;
+                if (numM) idx += numM[1].length;
+                for (const [el, cnt] of Object.entries(sub)) {
+                  counts[el] = (counts[el] || 0) + cnt * mult;
+                }
+              } else if (/[A-Z]/.test(ch)) {
+                const elM = part.slice(idx).match(/^([A-Z][a-z]?)/);
+                const sym = elM[1];
+                if (!ELEMENTS[sym]) throw new Error(`未知元素符号: ${sym}`);
+                idx += sym.length;
+                const numM = part.slice(idx).match(/^(\d+(?:\.\d+)?)/);
+                const cnt = numM ? parseFloat(numM[1]) : 1;
+                if (numM) idx += numM[1].length;
+                counts[sym] = (counts[sym] || 0) + cnt;
+              } else {
+                throw new Error(`分子式在 "${part.slice(idx)}" 处存在无法识别的字符`);
+              }
+            }
+            if (endChar) throw new Error(`缺少右括号 "${endChar}"`);
+            return counts;
+          }
+
+          const partCounts = parseGroup(null);
+          for (const [el, cnt] of Object.entries(partCounts)) {
+            total[el] = (total[el] || 0) + cnt * coeff;
+          }
+        }
+        if (!Object.keys(total).length) throw new Error('未识别到有效元素');
+        return total;
+      }
+
+      function toHillFormula(counts) {
+        const keys = Object.keys(counts);
+        let ordered;
+        if (counts.C) {
+          ordered = ['C'];
+          if (counts.H) ordered.push('H');
+          ordered.push(...keys.filter(k => k !== 'C' && k !== 'H').sort());
+        } else {
+          ordered = keys.sort();
+        }
+        return ordered.map(k => {
+          const n = counts[k];
+          const nStr = Math.abs(n - 1) < 1e-9 ? '' : (Number.isInteger(n) ? String(n) : n.toFixed(2));
+          return k + nStr;
+        }).join('');
+      }
+
+      const mfInput = document.getElementById('mf-input');
+      const mfErr = document.getElementById('mf-err');
+
+      function calcOfflineFormula() {
+        const val = mfInput.value.trim();
+        try {
+          const counts = parseChemicalFormula(val);
+          mfErr.style.display = 'none';
+          let avg = 0, mono = 0, atomTotal = 0, heavyTotal = 0;
+          const rows = [];
+          for (const [el, cnt] of Object.entries(counts)) {
+            const [aW, mW] = ELEMENTS[el];
+            const mass = aW * cnt;
+            avg += mass;
+            mono += mW * cnt;
+            atomTotal += cnt;
+            if (el !== 'H' && el !== 'D') heavyTotal += cnt;
+            rows.push({ el, cnt, mass });
+          }
+          rows.sort((a, b) => b.mass - a.mass);
+
+          const hill = toHillFormula(counts);
+          document.getElementById('mf-avg').textContent = avg.toFixed(3);
+          document.getElementById('mf-mono').textContent = mono.toFixed(4);
+          document.getElementById('mf-hill').innerHTML = formatFormulaHTML(hill);
+          document.getElementById('mf-atoms').textContent = `${atomTotal} / ${heavyTotal}`;
+          document.getElementById('mf-link-dilution').href = `dilution.html?mw=${encodeURIComponent(avg.toFixed(3))}&name=${encodeURIComponent(hill)}`;
+
+          document.getElementById('mf-tbody').innerHTML = rows.map(r => {
+            const pct = avg > 0 ? (r.mass / avg) * 100 : 0;
+            return `
+              <tr>
+                <td><strong>${r.el}</strong></td>
+                <td class="num">${Number.isInteger(r.cnt) ? r.cnt : r.cnt.toFixed(2)}</td>
+                <td class="num">${r.mass.toFixed(3)}</td>
+                <td class="num">${pct.toFixed(2)}%</td>
+                <td><div style="background:var(--bg-subtle);border-radius:999px;overflow:hidden;"><div class="elem-bar" style="width:${pct.toFixed(1)}%"></div></div></td>
+              </tr>
+            `;
+          }).join('');
+        } catch (err) {
+          mfErr.style.display = 'block';
+          mfErr.textContent = err.message;
+          document.getElementById('mf-avg').textContent = '—';
+          document.getElementById('mf-mono').textContent = '—';
+          document.getElementById('mf-hill').textContent = '—';
+          document.getElementById('mf-atoms').textContent = '—';
+          document.getElementById('mf-tbody').innerHTML = '';
+        }
+      }
+
+      mfInput.addEventListener('input', calcOfflineFormula);
+      document.querySelectorAll('.mf-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          mfInput.value = btn.dataset.mf;
+          calcOfflineFormula();
+        });
+      });
+      calcOfflineFormula();
+
+      // =====================================================================
+      // 模块 B：OpenChemLib 结构式绘制 + SMILES + 类药性（多 CDN 兜底加载）
+      // =====================================================================
+      const OCL_CDNS = [
+        'https://www.lactame.com/lib/openchemlib/8.14.0/openchemlib-full.js',
+        'https://cdn.jsdelivr.net/npm/openchemlib@8.14.0/dist/openchemlib-full.js',
+        'https://unpkg.com/openchemlib@8.14.0/dist/openchemlib-full.js',
+        'https://cdn.jsdelivr.net/npm/openchemlib@latest/full.js'
+      ];
+
+      function loadScriptSequential(urls, idx = 0) {
+        return new Promise((resolve, reject) => {
+          if (window.OCL) return resolve(window.OCL);
+          if (idx >= urls.length) return reject(new Error('所有 CDN 均无法加载'));
+          const s = document.createElement('script');
+          s.src = urls[idx];
+          s.async = true;
+          s.onload = () => {
+            if (window.OCL) resolve(window.OCL);
+            else loadScriptSequential(urls, idx + 1).then(resolve, reject);
+          };
+          s.onerror = () => loadScriptSequential(urls, idx + 1).then(resolve, reject);
+          document.head.appendChild(s);
+        });
+      }
+
+      let OCL = null;
+      let editor = null;
+      let suppressEditorEvent = false;
+      let currentSvg = '';
+      let currentName = 'molecule';
+
+      const statusEl = document.getElementById('ocl-status');
+      const loadingEl = document.getElementById('editor-loading');
+      const smilesInput = document.getElementById('smiles-input');
+
+      function setRo5Badge(id, pass, valText) {
+        const el = document.getElementById(id);
+        el.textContent = valText + (pass ? ' ✓' : ' ✗');
+        el.className = 'badge ' + (pass ? 'badge-green' : 'badge-red');
+      }
+
+      function renderMoleculeData(mol, fromEditor) {
+        if (!mol || mol.getAllAtoms() === 0) {
+          document.getElementById('svg-preview').innerHTML = '<span style="color:#94a3b8;font-size:13px;">画板为空，请在左侧绘制或输入 SMILES</span>';
+          ['mol-mw', 'mol-exact', 'mol-formula', 'mol-logp', 'mol-tpsa', 'mol-rot'].forEach(id => {
+            document.getElementById(id).textContent = '—';
+          });
+          ['ro5-mw', 'ro5-logp', 'ro5-hbd', 'ro5-hba'].forEach(id => {
+            const el = document.getElementById(id);
+            el.textContent = '—';
+            el.className = 'badge';
+          });
+          document.getElementById('ro5-summary').textContent = '';
+          currentSvg = '';
+          return;
+        }
+
+        try {
+          if (fromEditor) {
+            smilesInput.value = mol.toSmiles();
+          }
+
+          const mf = mol.getMolecularFormula();
+          const mw = mf.relativeWeight;
+          const exact = mf.absoluteWeight;
+          const formula = mf.formula;
+
+          const props = new OCL.MoleculeProperties(mol);
+          const logP = props.logP;
+          const logS = props.logS;
+          const tpsa = props.polarSurfaceArea;
+          const hbd = props.donorCount;
+          const hba = props.acceptorCount;
+          const rot = props.rotatableBondCount;
+
+          document.getElementById('mol-mw').textContent = mw.toFixed(2);
+          document.getElementById('mol-exact').textContent = exact.toFixed(4);
+          document.getElementById('mol-formula').innerHTML = formatFormulaHTML(formula);
+          document.getElementById('mol-logp').textContent = logP.toFixed(2);
+          document.getElementById('mol-tpsa').textContent = tpsa.toFixed(1);
+          document.getElementById('mol-rot').textContent = `${rot} / ${logS.toFixed(2)}`;
+
+          const pMw = mw <= 500;
+          const pLogp = logP <= 5;
+          const pHbd = hbd <= 5;
+          const pHba = hba <= 10;
+          const violations = [pMw, pLogp, pHbd, pHba].filter(x => !x).length;
+
+          setRo5Badge('ro5-mw', pMw, mw.toFixed(1));
+          setRo5Badge('ro5-logp', pLogp, logP.toFixed(2));
+          setRo5Badge('ro5-hbd', pHbd, String(hbd));
+          setRo5Badge('ro5-hba', pHba, String(hba));
+
+          document.getElementById('ro5-summary').innerHTML = violations === 0
+            ? '<span class="badge badge-green">完全符合 Lipinski 五规则（0 项违背）</span>'
+            : `<span class="badge ${violations === 1 ? 'badge-amber' : 'badge-red'}">违背 ${violations} 项 Lipinski 规则</span>` +
+              (tpsa <= 140 && rot <= 10 ? ' · <span class="badge badge-accent">符合 Veber 口服生物利用度规则</span>' : '');
+
+          document.getElementById('mol-link-dilution').href = `dilution.html?mw=${encodeURIComponent(mw.toFixed(2))}&name=${encodeURIComponent(formula)}`;
+
+          // 生成高清 SVG
+          currentSvg = mol.toSVG(380, 230, 'mol-svg', {
+            autoCrop: true,
+            autoCropMargin: 16,
+            noStereoProblem: true
+          });
+          document.getElementById('svg-preview').innerHTML = currentSvg;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function loadSmilesIntoEditor(smiles, label) {
+        if (!OCL) {
+          window.PharmaDesk.showToast('化学引擎尚未加载完成');
+          return;
+        }
+        try {
+          const mol = OCL.Molecule.fromSmiles(smiles.trim());
+          currentName = label || mol.getMolecularFormula().formula || 'molecule';
+          smilesInput.value = smiles.trim();
+          if (editor) {
+            suppressEditorEvent = true;
+            if (typeof editor.setSmiles === 'function') {
+              editor.setSmiles(smiles.trim());
+            } else if (typeof editor.setMolecule === 'function') {
+              editor.setMolecule(mol);
+            }
+            setTimeout(() => { suppressEditorEvent = false; }, 60);
+          }
+          renderMoleculeData(mol, false);
+        } catch (e) {
+          window.PharmaDesk.showToast('SMILES 格式无效，请检查后重试');
+        }
+      }
+
+      function initOpenChemLib() {
+        loadScriptSequential(OCL_CDNS).then(lib => {
+          OCL = lib;
+          statusEl.textContent = '化学引擎已就绪 ✓';
+          statusEl.className = 'badge badge-green';
+          loadingEl.style.display = 'none';
+
+          const container = document.getElementById('ocl-editor');
+          try {
+            if (OCL.CanvasEditor) {
+              editor = new OCL.CanvasEditor(container, { initialMode: 'molecule' });
+              if (typeof editor.setOnChangeListener === 'function') {
+                editor.setOnChangeListener(() => {
+                  if (suppressEditorEvent) return;
+                  renderMoleculeData(editor.getMolecule(), true);
+                });
+              }
+            } else if (OCL.StructureEditor && typeof OCL.StructureEditor.createEditor === 'function') {
+              editor = OCL.StructureEditor.createEditor('ocl-editor');
+              editor.setChangeListenerCallback(() => {
+                if (suppressEditorEvent) return;
+                renderMoleculeData(editor.getMolecule(), true);
+              });
+            }
+          } catch (e) {
+            console.error('Editor init error:', e);
+          }
+
+          loadSmilesIntoEditor(smilesInput.value, 'Aspirin');
+        }).catch(() => {
+          statusEl.textContent = '离线模式（仅分子式可用）';
+          statusEl.className = 'badge badge-amber';
+          loadingEl.innerHTML = `
+            <div style="font-weight:700;color:#b45309;">无法连接 CDN 加载交互式画板</div>
+            <div style="font-size:13px;max-width:340px;">你当前可能处于离线环境或网络受限。你可以直接切换到上方「分子式精确分子量」标签页，该功能 100% 离线可用。</div>
+          `;
+        });
+      }
+
+      // 事件绑定
+      document.getElementById('btn-parse-smiles').addEventListener('click', () => {
+        loadSmilesIntoEditor(smilesInput.value, 'molecule');
+      });
+      smilesInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadSmilesIntoEditor(smilesInput.value, 'molecule');
+      });
+      document.getElementById('btn-copy-smiles').addEventListener('click', () => {
+        window.PharmaDesk.copyText(smilesInput.value.trim(), 'SMILES 已复制 ✓');
+      });
+      document.getElementById('btn-clear-editor').addEventListener('click', () => {
+        if (!OCL || !editor) return;
+        const empty = new OCL.Molecule(0, 0);
+        suppressEditorEvent = true;
+        if (typeof editor.setMolecule === 'function') editor.setMolecule(empty);
+        smilesInput.value = '';
+        setTimeout(() => { suppressEditorEvent = false; }, 50);
+        renderMoleculeData(empty, false);
+      });
+
+      document.querySelectorAll('[data-smiles]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          loadSmilesIntoEditor(btn.dataset.smiles, btn.dataset.name);
+        });
+      });
+
+      // PubChem 名称查询
+      async function lookupPubChem() {
+        const q = document.getElementById('pubchem-name').value.trim();
+        if (!q) return;
+        const btn = document.getElementById('btn-pubchem');
+        btn.disabled = true;
+        btn.textContent = '查询中…';
+        try {
+          const url = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(q)}/property/CanonicalSMILES,IsomericSMILES/JSON`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('未找到该化合物');
+          const data = await res.json();
+          const prop = data.PropertyTable && data.PropertyTable.Properties && data.PropertyTable.Properties[0];
+          const smi = prop && (prop.IsomericSMILES || prop.CanonicalSMILES || prop.ConnectivitySMILES);
+          if (!smi) throw new Error('未返回 SMILES');
+          loadSmilesIntoEditor(smi, q);
+          window.PharmaDesk.showToast(`已从 PubChem 载入 ${q} ✓`);
+        } catch (err) {
+          window.PharmaDesk.showToast('PubChem 查询失败：' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '查 PubChem';
+        }
+      }
+      document.getElementById('btn-pubchem').addEventListener('click', lookupPubChem);
+      document.getElementById('pubchem-name').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') lookupPubChem();
+      });
+
+      // SVG / PNG 导出
+      document.getElementById('btn-copy-svg').addEventListener('click', () => {
+        if (!currentSvg) return;
+        window.PharmaDesk.copyText(currentSvg, 'SVG 代码已复制 ✓');
+      });
+
+      document.getElementById('btn-dl-svg').addEventListener('click', () => {
+        if (!currentSvg) return;
+        const blob = new Blob([currentSvg], { type: 'image/svg+xml;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${currentName.replace(/\s+/g, '_')}.svg`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.getElementById('btn-dl-png').addEventListener('click', () => {
+        if (!currentSvg) return;
+        const svgEl = document.querySelector('#svg-preview svg');
+        if (!svgEl) return;
+        const rect = svgEl.getBoundingClientRect();
+        const scale = 3;
+        const w = Math.max(300, Math.round(rect.width)) * scale;
+        const h = Math.max(200, Math.round(rect.height)) * scale;
+        const img = new Image();
+        const svgBlob = new Blob([currentSvg], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          const a = document.createElement('a');
+          a.href = canvas.toDataURL('image/png');
+          a.download = `${currentName.replace(/\s+/g, '_')}.png`;
+          a.click();
+        };
+        img.src = url;
+      });
+
+      initOpenChemLib();
+    })();
+  </script>
+</body>
+</html>

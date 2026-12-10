@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="adc">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ADC 偶联药 &amp; DAR 计算 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🎯 ADC 偶联药 &amp; DAR 计算</h1>
+        <p>计算抗体偶联药物（ADC）总分子量、载药质量占比与给药后游离毒素暴露量；内置紫外双波长吸光度法反算实验 DAR 值。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="dose">ADC 载药量 &amp; 毒素暴露折算</button>
+      <button type="button" class="tab-btn" data-tab="uv">紫外双波长法算 DAR (UV-Vis)</button>
+    </div>
+
+    <!-- Tab 1: ADC 分子量与毒素剂量 -->
+    <section class="mode-panel active" id="panel-dose">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>ADC 组成与给药参数</span>
+            <div class="btn-row">
+              <button type="button" class="chip adc-preset" data-mab="148000" data-lp="1034" data-pay="493.5" data-dar="8.0" data-dose="5.4">Enhertu (T-DXd)</button>
+              <button type="button" class="chip adc-preset" data-mab="148000" data-lp="1316" data-pay="718.0" data-dar="3.8" data-dose="1.25">Padcev (MMAE)</button>
+              <button type="button" class="chip adc-preset" data-mab="148000" data-lp="957" data-pay="738.3" data-dar="3.5" data-dose="3.6">Kadcyla (T-DM1)</button>
+              <button type="button" class="chip adc-preset" data-mab="148000" data-lp="1479" data-pay="392.4" data-dar="7.6" data-dose="10.0">Trodelvy (SN-38)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>裸抗分子量 MWₘAb (Da)</label>
+              <input type="number" step="any" class="input mono" id="adc-mab" value="148000">
+            </div>
+            <div class="field">
+              <label>平均药物抗体比 (DAR)</label>
+              <input type="number" step="0.1" min="0" max="20" class="input mono" id="adc-dar" value="8.0">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Linker-Payload 分子量 (Da) <span class="field-hint">偶联上去的完整片段</span></label>
+              <input type="number" step="any" class="input mono" id="adc-lp" value="1034">
+            </div>
+            <div class="field">
+              <label>游离活性毒素分子量 (Da) <span class="field-hint">释药后的 Payload</span></label>
+              <input type="number" step="any" class="input mono" id="adc-pay" value="493.5">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>ADC 给药剂量 (mg/kg)</label>
+              <input type="number" step="any" class="input mono" id="adc-dose" value="5.4">
+            </div>
+            <div class="field">
+              <label>参考体重 (kg)</label>
+              <input type="number" step="any" class="input mono" id="adc-bw" value="60">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>计算结果</span>
+            <a class="btn btn-soft btn-sm" id="adc-link-dil" href="dilution.html">带入 ADC 分子量去配液 →</a>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">ADC 平均总分子量</span>
+              <span class="stat-value" id="adc-mw">—</span>
+              <span class="stat-sub" id="adc-kda">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">毒素质量占比 (Payload %)</span>
+              <span class="stat-value" id="adc-load">—</span>
+              <span class="stat-sub" id="adc-lp-load">含 Linker 占比: —</span>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box">
+              <span class="stat-label">等效游离毒素剂量</span>
+              <span class="stat-value" style="font-size:18px;" id="adc-pay-dose">—</span>
+              <span class="stat-sub" id="adc-pay-total">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">每 1 mg ADC 含游离毒素</span>
+              <span class="stat-value" style="font-size:18px;" id="adc-per-mg">—</span>
+              <span class="stat-sub" id="adc-molar-dose">—</span>
+            </div>
+          </div>
+
+          <div class="callout">
+            <span id="adc-note">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 紫外双波长法算 DAR -->
+    <section class="mode-panel" id="panel-uv">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>双波长吸光度与消光系数</span>
+            <div class="btn-row">
+              <button type="button" class="chip uv-preset" data-a280="0.805" data-ad="0.549" data-em280="210000" data-emd="63000" data-ed280="5700" data-edd="26790">示例：T-DM1 (280/252 nm)</button>
+              <button type="button" class="chip uv-preset" data-a280="0.85" data-ad="0.55" data-em280="217000" data-emd="76000" data-ed280="1500" data-edd="15900">示例：vc-MMAE (280/248 nm)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>A₂₈₀ 吸光度（蛋白峰）</label>
+              <input type="number" step="any" class="input mono" id="uv-a280" value="0.805">
+            </div>
+            <div class="field">
+              <label>A_λD 吸光度（毒素特征峰）</label>
+              <input type="number" step="any" class="input mono" id="uv-ad" value="0.549">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>抗体 εₘAb(280 nm) (M⁻¹cm⁻¹)</label>
+              <input type="number" step="any" class="input mono" id="uv-em280" value="210000">
+            </div>
+            <div class="field">
+              <label>抗体 εₘAb(λD) (M⁻¹cm⁻¹)</label>
+              <input type="number" step="any" class="input mono" id="uv-emd" value="63000">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>毒素 ε_D(280 nm) (M⁻¹cm⁻¹)</label>
+              <input type="number" step="any" class="input mono" id="uv-ed280" value="5700">
+            </div>
+            <div class="field">
+              <label>毒素 ε_D(λD) (M⁻¹cm⁻¹)</label>
+              <input type="number" step="any" class="input mono" id="uv-edd" value="26790">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>光程 l (cm) <span class="field-hint">标准比色皿为 1 cm，NanoDrop 常为 0.1 cm</span></label>
+            <input type="number" step="any" class="input mono" id="uv-path" value="1">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>UV-Vis 解析结果</span></div>
+          <div class="stat-box highlight" style="margin-bottom:12px;">
+            <span class="stat-label">实测平均 DAR 值</span>
+            <span class="stat-value" id="uv-dar">—</span>
+            <span class="stat-sub">DAR = C_Drug / C_mAb</span>
+          </div>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box">
+              <span class="stat-label">抗体摩尔浓度 CₘAb</span>
+              <span class="stat-value" style="font-size:18px;" id="uv-cmab">—</span>
+              <span class="stat-sub" id="uv-mgml">按 150 kDa 约 — mg/mL</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">偶联毒素摩尔浓度 C_Drug</span>
+              <span class="stat-value" style="font-size:18px;" id="uv-cd">—</span>
+            </div>
+          </div>
+          <div class="callout">
+            <span>公式依据朗伯-比尔定律双波长联立方程：A₂₈₀ = (εₘAb,₂₈₀·CₘAb + εD,₂₈₀·CD)·l 与 A_λD = (εₘAb,λD·CₘAb + εD,λD·CD)·l。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      function calcDose() {
+        const mab = parseFloat(document.getElementById('adc-mab').value);
+        const dar = parseFloat(document.getElementById('adc-dar').value);
+        const lp = parseFloat(document.getElementById('adc-lp').value);
+        const pay = parseFloat(document.getElementById('adc-pay').value);
+        const dose = parseFloat(document.getElementById('adc-dose').value);
+        const bw = parseFloat(document.getElementById('adc-bw').value) || 60;
+
+        if (!(mab > 0 && dar >= 0 && lp >= 0)) return;
+        const mwAdc = mab + dar * lp;
+        const lpFrac = (dar * lp) / mwAdc;
+        const payFrac = pay > 0 ? (dar * pay) / mwAdc : 0;
+
+        document.getElementById('adc-mw').textContent = Math.round(mwAdc).toLocaleString('zh-CN') + ' Da';
+        document.getElementById('adc-kda').textContent = `≈ ${(mwAdc / 1000).toFixed(2)} kDa（偶联增量 +${Math.round(dar * lp).toLocaleString('zh-CN')} Da）`;
+        document.getElementById('adc-load').textContent = (payFrac * 100).toFixed(2) + '%';
+        document.getElementById('adc-lp-load').textContent = `含 Linker 总载药占比: ${(lpFrac * 100).toFixed(2)}%`;
+
+        const payUgPerMg = payFrac * 1000;
+        const payUgPerKg = dose * payUgPerMg;
+        const totalAdcMg = dose * bw;
+        const totalPayMg = (payUgPerKg * bw) / 1000;
+        const adcNmolPerKg = (dose * 1e6) / mwAdc; // mg/kg -> nmol/kg
+
+        document.getElementById('adc-pay-dose').textContent = `${payUgPerKg.toFixed(1)} μg/kg`;
+        document.getElementById('adc-pay-total').textContent = `${bw} kg 成人单次总毒素 ≈ ${totalPayMg.toFixed(2)} mg`;
+        document.getElementById('adc-per-mg').textContent = `${payUgPerMg.toFixed(1)} μg`;
+        document.getElementById('adc-molar-dose').textContent = `给药摩尔剂量 ≈ ${adcNmolPerKg.toFixed(2)} nmol/kg`;
+        document.getElementById('adc-note').textContent =
+          `给药 ${dose} mg/kg（${bw} kg 成人单次给药 ${totalAdcMg.toFixed(1)} mg ADC），相当于向体内精准递送了 ${totalPayMg.toFixed(2)} mg 游离活性毒素（DAR = ${dar}）。`;
+        document.getElementById('adc-link-dil').href = `dilution.html?mw=${encodeURIComponent(mwAdc.toFixed(1))}&name=${encodeURIComponent('ADC_DAR' + dar)}`;
+      }
+
+      ['adc-mab', 'adc-dar', 'adc-lp', 'adc-pay', 'adc-dose', 'adc-bw'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcDose);
+      });
+      document.querySelectorAll('.adc-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('adc-mab').value = btn.dataset.mab;
+          document.getElementById('adc-lp').value = btn.dataset.lp;
+          document.getElementById('adc-pay').value = btn.dataset.pay;
+          document.getElementById('adc-dar').value = btn.dataset.dar;
+          document.getElementById('adc-dose').value = btn.dataset.dose;
+          calcDose();
+        });
+      });
+
+      function calcUV() {
+        const a280 = parseFloat(document.getElementById('uv-a280').value);
+        const ad = parseFloat(document.getElementById('uv-ad').value);
+        const em280 = parseFloat(document.getElementById('uv-em280').value);
+        const emd = parseFloat(document.getElementById('uv-emd').value);
+        const ed280 = parseFloat(document.getElementById('uv-ed280').value);
+        const edd = parseFloat(document.getElementById('uv-edd').value);
+        const l = parseFloat(document.getElementById('uv-path').value) || 1;
+
+        const det = em280 * edd - ed280 * emd;
+        if (!Number.isFinite(det) || Math.abs(det) < 1e-6) return;
+
+        const cMab = (a280 * edd - ad * ed280) / (det * l);
+        const cD = (em280 * ad - emd * a280) / (det * l);
+        if (cMab <= 0) {
+          document.getElementById('uv-dar').textContent = '参数异常';
+          return;
+        }
+        const dar = cD / cMab;
+        document.getElementById('uv-dar').textContent = dar.toFixed(2);
+        document.getElementById('uv-cmab').textContent = `${(cMab * 1e6).toFixed(2)} μM`;
+        document.getElementById('uv-mgml').textContent = `按 150 kDa 约 ${(cMab * 150000).toFixed(2)} mg/mL`;
+        document.getElementById('uv-cd').textContent = `${(cD * 1e6).toFixed(2)} μM`;
+      }
+
+      ['uv-a280', 'uv-ad', 'uv-em280', 'uv-emd', 'uv-ed280', 'uv-edd', 'uv-path'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcUV);
+      });
+      document.querySelectorAll('.uv-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('uv-a280').value = btn.dataset.a280;
+          document.getElementById('uv-ad').value = btn.dataset.ad;
+          document.getElementById('uv-em280').value = btn.dataset.em280;
+          document.getElementById('uv-emd').value = btn.dataset.emd;
+          document.getElementById('uv-ed280').value = btn.dataset.ed280;
+          document.getElementById('uv-edd').value = btn.dataset.edd;
+          calcUV();
+        });
+      });
+
+      calcDose();
+      calcUV();
+    })();
+  </script>
+</body>
+</html>

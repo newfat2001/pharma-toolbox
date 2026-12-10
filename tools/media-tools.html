@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="media-tools">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>轻量图片 &amp; 文档工具 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .drop-zone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 28px 18px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      margin-bottom: 14px;
+    }
+    .drop-zone:hover, .drop-zone.drag {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .preview-stage {
+      min-height: 240px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: repeating-conic-gradient(var(--bg-subtle) 0% 25%, var(--bg) 0% 50%) 50% / 16px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+    .preview-stage canvas, .preview-stage img {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 4px;
+      box-shadow: var(--shadow-sm);
+    }
+    .rich-preview {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      min-height: 220px;
+      font-size: 14.5px;
+      line-height: 1.75;
+    }
+    .rich-preview h1, .rich-preview h2, .rich-preview h3 { margin: 10px 0 6px; }
+    .rich-preview table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+    .rich-preview th, .rich-preview td { border: 1px solid var(--border-strong); padding: 6px 10px; text-align: left; }
+    .rich-preview th { background: var(--bg-subtle); }
+    .rich-preview code { font-family: var(--font-mono); background: var(--bg-subtle); padding: 2px 5px; border-radius: 4px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>🖼️ 轻量图片 &amp; 文档工具</h1>
+        <p>100% 浏览器原生 Canvas 本地运行，图片不上传任何服务器：支持图片压缩与格式互转、科研配图加白边/水印、以及 Excel/CSV 一键转 Markdown 表格。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="compress">图片压缩 &amp; 格式转换</button>
+      <button type="button" class="tab-btn" data-tab="watermark">配图加白边 &amp; 水印</button>
+      <button type="button" class="tab-btn" data-tab="doc">表格转 Markdown &amp; 富文本</button>
+    </div>
+
+    <!-- Tab 1: 图片压缩与格式转换 -->
+    <section class="mode-panel active" id="panel-compress">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>选择图片 &amp; 导出设置</span>
+            <button type="button" class="chip" id="btn-gen-sample">生成测试示例图</button>
+          </div>
+          <div class="drop-zone" id="drop-1">
+            <div style="font-size:24px;margin-bottom:4px;">📁</div>
+            <div style="font-weight:600;">点击或拖拽图片到这里（PNG / JPG / WebP）</div>
+            <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">纯本地内存处理，适合未发表论文图与内部汇报截图</div>
+            <input type="file" id="file-1" accept="image/*" style="display:none;">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>目标输出格式</label>
+              <select class="select" id="img-fmt">
+                <option value="image/webp" selected>WebP（体积最小，公众号/网页推荐）</option>
+                <option value="image/jpeg">JPEG / JPG（通用照片）</option>
+                <option value="image/png">PNG（无损透明）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>最大宽度限制 (px) <span class="field-hint">留空或 0 不缩放</span></label>
+              <input type="number" min="0" step="10" class="input mono" id="img-maxw" placeholder="如 1200">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>压缩质量：<strong class="mono" id="img-q-val">82%</strong></label>
+            <input type="range" id="img-q" min="10" max="100" value="82" style="width:100%;">
+          </div>
+
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" class="btn btn-primary" id="btn-dl-comp" disabled>下载处理后图片</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>效果对比与体积统计</span></div>
+          <div class="grid-3" style="margin-bottom:12px;">
+            <div class="stat-box">
+              <span class="stat-label">原始大小</span>
+              <span class="stat-value" style="font-size:17px;" id="st-orig">—</span>
+              <span class="stat-sub" id="st-orig-dim">—</span>
+            </div>
+            <div class="stat-box highlight">
+              <span class="stat-label">压缩后大小</span>
+              <span class="stat-value" style="font-size:17px;" id="st-new">—</span>
+              <span class="stat-sub" id="st-new-dim">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">体积变化</span>
+              <span class="stat-value" style="font-size:17px;" id="st-ratio">—</span>
+            </div>
+          </div>
+          <div class="preview-stage" id="comp-preview">
+            <span style="color:var(--text-muted);font-size:13.5px;">请先在左侧选择图片或点击「生成测试示例图」</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 白边与水印 -->
+    <section class="mode-panel" id="panel-watermark">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>白边与水印设置</span>
+            <button type="button" class="btn btn-sm" id="btn-wm-pick">更换图片</button>
+            <input type="file" id="file-2" accept="image/*" style="display:none;">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>四周白边宽度 (px)</label>
+              <input type="number" min="0" max="200" step="4" class="input mono" id="wm-pad" value="32">
+            </div>
+            <div class="field">
+              <label>背景底色</label>
+              <input type="color" class="input" id="wm-bg" value="#ffffff" style="height:38px;padding:3px;">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>水印文字 <span class="field-hint">留空则仅加白边</span></label>
+            <input type="text" class="input" id="wm-text" value="PharmaDesk · 仅供内部交流" placeholder="输入文字水印...">
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label>水印模式</label>
+              <select class="select" id="wm-pos">
+                <option value="tile" selected>全图斜向平铺</option>
+                <option value="br">右下角角标</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>字号 (px)</label>
+              <input type="number" min="10" max="80" class="input mono" id="wm-size" value="22">
+            </div>
+            <div class="field">
+              <label>透明度 (%)</label>
+              <input type="number" min="5" max="90" class="input mono" id="wm-alpha" value="18">
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" class="btn btn-primary" id="btn-dl-wm" disabled>导出高清 PNG</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>实时渲染预览</span></div>
+          <div class="preview-stage">
+            <canvas id="wm-canvas" style="display:none;"></canvas>
+            <span id="wm-empty" style="color:var(--text-muted);font-size:13.5px;">载入图片后自动同步至此预览</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: 表格转 Markdown & 富文本 -->
+    <section class="mode-panel" id="panel-doc">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>Excel / CSV / TSV 一键转 Markdown 表格</span>
+            <button type="button" class="chip" id="btn-tsv-demo">填入临床数据表示例</button>
+          </div>
+          <div class="field">
+            <label>从 Excel / 飞书表格直接复制粘贴到这里</label>
+            <textarea id="tsv-in" class="textarea mono" style="min-height:130px;" placeholder="支持 Tab 分隔或逗号 CSV..."></textarea>
+          </div>
+          <div class="field">
+            <label>
+              <span>生成的 Markdown 表格</span>
+              <button type="button" class="btn btn-soft btn-sm" id="btn-copy-mdtbl">复制 Markdown</button>
+            </label>
+            <textarea id="tsv-out" class="textarea mono" style="min-height:140px;" readonly></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Markdown 实时渲染 &amp; 复制富文本</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-copy-rich">复制富文本（粘贴至 Word/公众号）</button>
+          </div>
+          <div class="field">
+            <label>输入或同步上方生成的 Markdown</label>
+            <textarea id="md-in" class="textarea mono" style="min-height:110px;"></textarea>
+          </div>
+          <div class="rich-preview" id="md-preview"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      function fmtBytes(b) {
+        if (b < 1024) return b + ' B';
+        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+        return (b / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      // ---- 共享已加载图像 ----
+      let loadedImg = null;
+      let origBytes = 0;
+      let origName = 'image';
+      let compBlob = null;
+
+      function handleImageFile(file) {
+        if (!file) return;
+        origBytes = file.size;
+        origName = file.name.replace(/\.[^.]+$/, '');
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            loadedImg = img;
+            renderCompressed();
+            renderWatermark();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // 生成一张内置测试示例图（科研柱状图卡片）方便直接体验
+      document.getElementById('btn-gen-sample').addEventListener('click', () => {
+        const c = document.createElement('canvas');
+        c.width = 960; c.height = 540;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 960, 540);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('Phase III Clinical Trial — ORR Comparison (Demo)', 60, 72);
+        const bars = [
+          { lbl: 'Placebo', val: 24, col: '#94a3b8' },
+          { lbl: 'Low Dose', val: 46, col: '#4DBBD5' },
+          { lbl: 'Mid Dose', val: 62, col: '#00A087' },
+          { lbl: 'High Dose', val: 74, col: '#E64B35' }
+        ];
+        bars.forEach((b, i) => {
+          const x = 110 + i * 200;
+          const h = b.val * 4.2;
+          ctx.fillStyle = b.col;
+          ctx.fillRect(x, 450 - h, 110, h);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 20px monospace';
+          ctx.fillText(b.val + '%', x + 32, 438 - h);
+          ctx.font = '18px sans-serif';
+          ctx.fillText(b.lbl, x + 12, 488);
+        });
+        c.toBlob(blob => {
+          handleImageFile(new File([blob], 'demo_chart.png', { type: 'image/png' }));
+        }, 'image/png');
+      });
+
+      const drop1 = document.getElementById('drop-1');
+      const file1 = document.getElementById('file-1');
+      drop1.addEventListener('click', () => file1.click());
+      drop1.addEventListener('dragover', e => { e.preventDefault(); drop1.classList.add('drag'); });
+      drop1.addEventListener('dragleave', () => drop1.classList.remove('drag'));
+      drop1.addEventListener('drop', e => {
+        e.preventDefault();
+        drop1.classList.remove('drag');
+        if (e.dataTransfer.files[0]) handleImageFile(e.dataTransfer.files[0]);
+      });
+      file1.addEventListener('change', () => handleImageFile(file1.files[0]));
+
+      document.getElementById('btn-wm-pick').addEventListener('click', () => document.getElementById('file-2').click());
+      document.getElementById('file-2').addEventListener('change', (e) => handleImageFile(e.target.files[0]));
+
+      function renderCompressed() {
+        if (!loadedImg) return;
+        const fmt = document.getElementById('img-fmt').value;
+        const q = parseInt(document.getElementById('img-q').value, 10) / 100;
+        const maxW = parseInt(document.getElementById('img-maxw').value, 10) || 0;
+        document.getElementById('img-q-val').textContent = Math.round(q * 100) + '%';
+
+        let w = loadedImg.naturalWidth;
+        let h = loadedImg.naturalHeight;
+        if (maxW > 0 && w > maxW) {
+          h = Math.round(h * (maxW / w));
+          w = maxW;
+        }
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        if (fmt === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.drawImage(loadedImg, 0, 0, w, h);
+
+        c.toBlob(blob => {
+          if (!blob) return;
+          compBlob = blob;
+          document.getElementById('st-orig').textContent = fmtBytes(origBytes);
+          document.getElementById('st-orig-dim').textContent = `${loadedImg.naturalWidth} × ${loadedImg.naturalHeight}`;
+          document.getElementById('st-new').textContent = fmtBytes(blob.size);
+          document.getElementById('st-new-dim').textContent = `${w} × ${h}`;
+          const diffPct = origBytes > 0 ? ((blob.size - origBytes) / origBytes) * 100 : 0;
+          document.getElementById('st-ratio').textContent = `${diffPct <= 0 ? '' : '+'}${diffPct.toFixed(1)}%`;
+
+          const url = URL.createObjectURL(blob);
+          document.getElementById('comp-preview').innerHTML = `<img src="${url}" alt="preview">`;
+          document.getElementById('btn-dl-comp').disabled = false;
+        }, fmt, q);
+      }
+
+      ['img-fmt', 'img-q', 'img-maxw'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderCompressed);
+        document.getElementById(id).addEventListener('change', renderCompressed);
+      });
+
+      document.getElementById('btn-dl-comp').addEventListener('click', () => {
+        if (!compBlob) return;
+        const fmt = document.getElementById('img-fmt').value;
+        const ext = fmt === 'image/webp' ? 'webp' : (fmt === 'image/jpeg' ? 'jpg' : 'png');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(compBlob);
+        a.download = `${origName}_compressed.${ext}`;
+        a.click();
+      });
+
+      // ---- Tab 2: 白边与水印 ----
+      function renderWatermark() {
+        if (!loadedImg) return;
+        const pad = Math.max(0, parseInt(document.getElementById('wm-pad').value, 10) || 0);
+        const bg = document.getElementById('wm-bg').value;
+        const text = document.getElementById('wm-text').value;
+        const pos = document.getElementById('wm-pos').value;
+        const size = Math.max(10, parseInt(document.getElementById('wm-size').value, 10) || 22);
+        const alpha = Math.min(90, Math.max(5, parseInt(document.getElementById('wm-alpha').value, 10) || 18)) / 100;
+
+        const canvas = document.getElementById('wm-canvas');
+        const w = loadedImg.naturalWidth + pad * 2;
+        const h = loadedImg.naturalHeight + pad * 2;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(loadedImg, pad, pad);
+
+        if (text.trim()) {
+          ctx.save();
+          ctx.font = `600 ${size}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          ctx.fillStyle = `rgba(15, 23, 42, ${alpha})`;
+          if (pos === 'br') {
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(text, w - Math.max(16, pad), h - Math.max(12, pad / 2));
+          } else {
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate(-Math.PI / 6);
+            const stepX = Math.max(220, ctx.measureText(text).width + 90);
+            const stepY = Math.max(110, size * 4.5);
+            const diag = Math.hypot(w, h);
+            for (let y = -diag; y <= diag; y += stepY) {
+              for (let x = -diag; x <= diag; x += stepX) {
+                ctx.fillText(text, x, y);
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        canvas.style.display = 'block';
+        document.getElementById('wm-empty').style.display = 'none';
+        document.getElementById('btn-dl-wm').disabled = false;
+      }
+
+      ['wm-pad', 'wm-bg', 'wm-text', 'wm-pos', 'wm-size', 'wm-alpha'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderWatermark);
+        document.getElementById(id).addEventListener('change', renderWatermark);
+      });
+
+      document.getElementById('btn-dl-wm').addEventListener('click', () => {
+        const canvas = document.getElementById('wm-canvas');
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `${origName}_framed.png`;
+        a.click();
+      });
+
+      // ---- Tab 3: TSV/CSV -> Markdown 表格 & 富文本 ----
+      const tsvIn = document.getElementById('tsv-in');
+      const tsvOut = document.getElementById('tsv-out');
+      const mdIn = document.getElementById('md-in');
+      const mdPreview = document.getElementById('md-preview');
+
+      function convertTable() {
+        const lines = tsvIn.value.trim().split(/\r?\n/).filter(l => l.trim());
+        if (!lines.length) { tsvOut.value = ''; return; }
+        const sep = lines[0].includes('\t') ? '\t' : ',';
+        const rows = lines.map(l => l.split(sep).map(c => c.trim().replace(/\|/g, '\\|')));
+        const cols = Math.max(...rows.map(r => r.length));
+        const norm = rows.map(r => {
+          while (r.length < cols) r.push('');
+          return '| ' + r.join(' | ') + ' |';
+        });
+        const divider = '| ' + Array(cols).fill('---').join(' | ') + ' |';
+        const md = [norm[0], divider, ...norm.slice(1)].join('\n');
+        tsvOut.value = md;
+        mdIn.value = '### 临床数据摘要\n\n' + md + '\n\n> 数据来源：内部整理，**加粗指标**为主要终点。';
+        renderMd();
+      }
+
+      function renderMd() {
+        const raw = mdIn.value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const lines = raw.split(/\r?\n/);
+        let html = '', inTable = false;
+        for (let i = 0; i < lines.length; i++) {
+          const l = lines[i];
+          if (/^\|.+\|$/.test(l.trim())) {
+            const cells = l.trim().slice(1, -1).split('|').map(c => c.trim());
+            if (!inTable) {
+              inTable = true;
+              html += '<table><thead><tr>' + cells.map(c => `<th>${inlineMd(c)}</th>`).join('') + '</tr></thead><tbody>';
+              if (lines[i + 1] && /^\|[\s|:-]+\|$/.test(lines[i + 1].trim())) i++;
+            } else {
+              html += '<tr>' + cells.map(c => `<td>${inlineMd(c)}</td>`).join('') + '</tr>';
+            }
+            continue;
+          }
+          if (inTable) { html += '</tbody></table>'; inTable = false; }
+          if (/^###\s+/.test(l)) html += `<h3>${inlineMd(l.replace(/^###\s+/, ''))}</h3>`;
+          else if (/^##\s+/.test(l)) html += `<h2>${inlineMd(l.replace(/^##\s+/, ''))}</h2>`;
+          else if (/^#\s+/.test(l)) html += `<h1>${inlineMd(l.replace(/^#\s+/, ''))}</h1>`;
+          else if (/^&gt;\s?/.test(l)) html += `<blockquote style="border-left:3px solid var(--accent);margin:8px 0;padding:4px 12px;color:var(--text-secondary);">${inlineMd(l.replace(/^&gt;\s?/, ''))}</blockquote>`;
+          else if (/^[-*]\s+/.test(l)) html += `<div>• ${inlineMd(l.replace(/^[-*]\s+/, ''))}</div>`;
+          else if (l.trim()) html += `<p style="margin:6px 0;">${inlineMd(l)}</p>`;
+        }
+        if (inTable) html += '</tbody></table>';
+        mdPreview.innerHTML = html;
+      }
+
+      function inlineMd(s) {
+        return s
+          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*(.+?)\*/g, '<em>$1</em>')
+          .replace(/`(.+?)`/g, '<code>$1</code>');
+      }
+
+      tsvIn.addEventListener('input', convertTable);
+      mdIn.addEventListener('input', renderMd);
+
+      document.getElementById('btn-tsv-demo').addEventListener('click', () => {
+        tsvIn.value = '药物名称\t靶点\tORR (%)\tmPFS (月)\n药物 A\tHER2 ADC\t61.4\t16.4\n药物 B\tEGFR TKI\t54.0\t12.8\n标准对照\t化疗\t32.1\t6.9';
+        convertTable();
+      });
+      document.getElementById('btn-copy-mdtbl').addEventListener('click', () => {
+        window.PharmaDesk.copyText(tsvOut.value, 'Markdown 表格已复制 ✓');
+      });
+      document.getElementById('btn-copy-rich').addEventListener('click', async () => {
+        try {
+          if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+            const htmlBlob = new Blob([mdPreview.innerHTML], { type: 'text/html' });
+            const txtBlob = new Blob([mdPreview.innerText], { type: 'text/plain' });
+            await navigator.clipboard.write([new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': txtBlob })]);
+            window.PharmaDesk.showToast('富文本已复制，可直接粘贴到 Word / 公众号 ✓');
+          } else {
+            window.PharmaDesk.copyText(mdPreview.innerText, '文本已复制 ✓');
+          }
+        } catch (_) {
+          window.PharmaDesk.copyText(mdPreview.innerText, '已降级复制纯文本 ✓');
+        }
+      });
+
+      document.getElementById('btn-tsv-demo').click();
+    })();
+  </script>
+</body>
+</html>

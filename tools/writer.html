@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="writer">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>写作清洗 &amp; 顶刊配色 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+
+    .opt-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      font-size: 13.5px;
+    }
+    .opt-bar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .cite-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      line-height: 1.65;
+      word-break: break-word;
+    }
+
+    .palette-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      background: var(--bg);
+      margin-bottom: 14px;
+    }
+    .swatch-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .swatch {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-elevated);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+      text-align: left;
+      padding: 0;
+    }
+    .swatch:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .swatch-color {
+      height: 46px;
+      width: 100%;
+    }
+    .swatch-meta {
+      padding: 6px 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .mini-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 64px;
+      margin-top: 12px;
+      padding: 8px 10px 4px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+    .mini-bar {
+      flex: 1;
+      border-radius: 5px 5px 0 0;
+      min-height: 10px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>✍️ 写作清洗 &amp; 顶刊配色</h1>
+        <p>PDF 英文文献去断行、中英文盘古空格排版、字数与阅读时长统计；PMID / DOI 文献引用一键拉取；顶刊科研配色板。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="clean">PDF 去换行 &amp; 排版清洗</button>
+      <button type="button" class="tab-btn" data-tab="cite">PMID / DOI 文献引用生成</button>
+      <button type="button" class="tab-btn" data-tab="palette">顶刊科研配色板</button>
+    </div>
+
+    <!-- Tab 1: 文本清洗与字数统计 -->
+    <section class="mode-panel active" id="panel-clean">
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="stat-box highlight">
+          <span class="stat-label">有效字数（中文字 + 英文词）</span>
+          <span class="stat-value" id="wc-total">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">中文字符 / 英文单词</span>
+          <span class="stat-value" style="font-size:18px;" id="wc-split">0 / 0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">预计阅读时长</span>
+          <span class="stat-value" style="font-size:18px;" id="wc-time">0 分钟</span>
+          <span class="stat-sub">按 400 字/分钟估算</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">段落数 / 总字符</span>
+          <span class="stat-value" style="font-size:18px;" id="wc-para">0 / 0</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>清洗规则开关（实时处理）</span>
+          <div class="btn-row">
+            <button type="button" class="chip" id="btn-demo-pdf">填入 PDF 断行示例</button>
+            <button type="button" class="chip" id="btn-demo-cn">填入中英混排示例</button>
+            <button type="button" class="btn btn-sm" id="btn-clear-text">清空</button>
+          </div>
+        </div>
+
+        <div class="opt-bar">
+          <label><input type="checkbox" id="opt-unbreak" checked> 合并 PDF 单行断行（保留空行分段）</label>
+          <label><input type="checkbox" id="opt-hyphen" checked> 修复英文行尾连字符断词（如 phar-\nmacy）</label>
+          <label><input type="checkbox" id="opt-pangu" checked> 中英文与数字之间自动加空格</label>
+          <label><input type="checkbox" id="opt-spaces" checked> 压缩多余空格与首尾空白</label>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>原始文本（粘贴区）</label>
+            <textarea id="txt-in" class="textarea" style="min-height:240px;" placeholder="把从 PDF 或网页复制过来的乱行文本粘贴到这里..."></textarea>
+          </div>
+          <div class="field">
+            <label>
+              <span>清洗后的结果</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-copy-clean">复制清洗结果</button>
+            </label>
+            <textarea id="txt-out" class="textarea" style="min-height:240px;" readonly></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: PMID / DOI 引用生成 -->
+    <section class="mode-panel" id="panel-cite">
+      <div class="card">
+        <div class="card-title">
+          <span>输入 PMID 或 DOI 自动拉取文献元数据</span>
+          <div class="btn-row">
+            <button type="button" class="chip cite-ex" data-id="37952131">示例 PMID (SELECT 司美格鲁肽)</button>
+            <button type="button" class="chip cite-ex" data-id="10.1056/NEJMoa2307563">示例 DOI (NEJM)</button>
+          </div>
+        </div>
+
+        <div class="input-group" style="margin-bottom:14px;">
+          <input type="text" class="input mono" id="cite-id" placeholder="输入纯数字 PMID（如 37952131）或 DOI（如 10.1056/NEJMoa2307563）">
+          <button type="button" class="btn btn-primary" id="btn-fetch-cite">拉取文献信息</button>
+        </div>
+        <div id="cite-status" style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">支持直接联网查询 NCBI PubMed 与 CrossRef 免费公开接口，无需 API Key。</div>
+
+        <div id="cite-results" style="display:none;">
+          <div class="field">
+            <label>
+              <span>医学期刊标准格式 (AMA / Vancouver)</span>
+              <button type="button" class="btn btn-soft btn-sm" id="copy-ama">复制</button>
+            </label>
+            <div class="cite-box" id="out-ama"></div>
+          </div>
+          <div class="field">
+            <label>
+              <span>Markdown 写作超链接格式</span>
+              <button type="button" class="btn btn-soft btn-sm" id="copy-md">复制</button>
+            </label>
+            <div class="cite-box mono" id="out-md"></div>
+          </div>
+          <div class="field">
+            <label>
+              <span>中文公众号/研报参考角标格式</span>
+              <button type="button" class="btn btn-soft btn-sm" id="copy-cn-cite">复制</button>
+            </label>
+            <div class="cite-box" id="out-cn-cite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: 顶刊配色板 -->
+    <section class="mode-panel" id="panel-palette">
+      <div class="callout" style="margin-bottom:16px;">
+        <span>💡 点击任意色块即可一键复制 HEX 色值，点击各套配色右上角可复制整套色值数组（写 Python matplotlib / R ggplot2 / PPT 配图超顺手）。</span>
+      </div>
+      <div id="palette-list"></div>
+    </section>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // ---- Tab 1: 文本清洗 ----
+      const txtIn = document.getElementById('txt-in');
+      const txtOut = document.getElementById('txt-out');
+
+      function addPanguSpace(str) {
+        // 中文与英文/数字之间自动插入空格
+        return str
+          .replace(/([\u4e00-\u9fff])([A-Za-z0-9@&%$])/g, '$1 $2')
+          .replace(/([A-Za-z0-9%$])([\u4e00-\u9fff])/g, '$1 $2');
+      }
+
+      function processText() {
+        let s = txtIn.value.replace(/\r\n/g, '\n');
+        const unbreak = document.getElementById('opt-unbreak').checked;
+        const hyphen = document.getElementById('opt-hyphen').checked;
+        const pangu = document.getElementById('opt-pangu').checked;
+        const spaces = document.getElementById('opt-spaces').checked;
+
+        if (hyphen) {
+          s = s.replace(/([A-Za-z])-\n([a-z])/g, '$1$2');
+        }
+        if (unbreak) {
+          // 按空行分段，段内单换行智能合并（中文间直接拼接，英文间补空格）
+          const paras = s.split(/\n{2,}/).map(p => {
+            return p
+              .replace(/([\u4e00-\u9fff，。；：！？、》」】）])\n([\u4e00-\u9fff《「【（])/g, '$1$2')
+              .replace(/\n+/g, ' ');
+          });
+          s = paras.join('\n\n');
+        }
+        if (pangu) {
+          s = addPanguSpace(s);
+        }
+        if (spaces) {
+          s = s.split('\n').map(l => l.replace(/[ \t]{2,}/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        }
+
+        txtOut.value = s;
+
+        // 字数统计（基于清洗后文本）
+        const cnCount = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+        const enWords = (s.match(/[A-Za-z0-9]+(?:[-'.][A-Za-z0-9]+)*/g) || []).length;
+        const total = cnCount + enWords;
+        const paras = s ? s.split(/\n+/).filter(l => l.trim()).length : 0;
+        const mins = total > 0 ? Math.max(1, Math.ceil(total / 400)) : 0;
+
+        document.getElementById('wc-total').textContent = total.toLocaleString('zh-CN');
+        document.getElementById('wc-split').textContent = `${cnCount} / ${enWords}`;
+        document.getElementById('wc-time').textContent = mins ? `约 ${mins} 分钟` : '0 分钟';
+        document.getElementById('wc-para').textContent = `${paras} / ${s.length}`;
+      }
+
+      [txtIn, document.getElementById('opt-unbreak'), document.getElementById('opt-hyphen'), document.getElementById('opt-pangu'), document.getElementById('opt-spaces')]
+        .forEach(el => el.addEventListener('input', processText));
+
+      document.getElementById('btn-demo-pdf').addEventListener('click', () => {
+        txtIn.value = `Semaglutide, a glucagon-like peptide-1 receptor ago-\nnist, has been shown to reduce the risk of adverse\ncardiovascular events in patients with diabetes.\n\nIn this multicenter, double-blind, randomized, pla-\ncebo-controlled trial, we enrolled 17,604 patients\naged 45 years or older.`;
+        processText();
+      });
+
+      document.getElementById('btn-demo-cn').addEventListener('click', () => {
+        txtIn.value = `2025年全球GLP-1类药物市场规模预计突破600亿美元，其中司美格鲁肽(Semaglutide)与替尔泊肽(Tirzepatide)合计贡献超过85%的份额。\n在SELECT III期临床试验中，每周一次皮下注射2.4mg司美格鲁肽使主要心血管不良事件(MACE)风险降低了20%。`;
+        processText();
+      });
+
+      document.getElementById('btn-clear-text').addEventListener('click', () => { txtIn.value = ''; processText(); });
+      document.getElementById('btn-copy-clean').addEventListener('click', () => {
+        window.PharmaDesk.copyText(txtOut.value, '清洗后文本已复制 ✓');
+      });
+
+      // 默认填入中文混排示例
+      document.getElementById('btn-demo-cn').click();
+
+      // ---- Tab 2: PMID / DOI 引用拉取 ----
+      let amaStr = '', mdStr = '', cnCiteStr = '';
+
+      async function fetchCitation() {
+        const raw = document.getElementById('cite-id').value.trim();
+        if (!raw) return;
+        const statusEl = document.getElementById('cite-status');
+        const resBox = document.getElementById('cite-results');
+        const btn = document.getElementById('btn-fetch-cite');
+        btn.disabled = true;
+        statusEl.textContent = '正在拉取文献元数据…';
+
+        try {
+          let title = '', authors = [], journal = '', year = '', volume = '', issue = '', pages = '', doi = '', pmid = '', link = '';
+          const cleanId = raw.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').replace(/^pmid:\s*/i, '');
+
+          if (/^\d{5,10}$/.test(cleanId)) {
+            // PubMed ESummary
+            pmid = cleanId;
+            const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=${pmid}&retmode=json`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('PubMed 请求失败');
+            const data = await res.json();
+            const item = data.result && data.result[pmid];
+            if (!item || item.error) throw new Error('未找到该 PMID');
+            title = (item.title || '').replace(/\.$/, '');
+            authors = (item.authors || []).map(a => a.name);
+            journal = item.source || item.fulljournalname || '';
+            year = (item.pubdate || '').match(/\d{4}/)?.[0] || '';
+            volume = item.volume || '';
+            issue = item.issue || '';
+            pages = item.pages || '';
+            const doiObj = (item.articleids || []).find(x => x.idtype === 'doi');
+            doi = doiObj ? doiObj.value : '';
+            link = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
+          } else if (cleanId.startsWith('10.')) {
+            // CrossRef API
+            doi = cleanId;
+            const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('CrossRef 未找到该 DOI');
+            const data = await res.json();
+            const m = data.message;
+            title = Array.isArray(m.title) ? m.title[0] : (m.title || '');
+            authors = (m.author || []).map(a => `${a.family || ''} ${(a.given || '').replace(/[^A-Z]/g, '')}`.trim());
+            journal = (m['short-container-title'] && m['short-container-title'][0]) || (m['container-title'] && m['container-title'][0]) || '';
+            year = String((m.published && m.published['date-parts'] && m.published['date-parts'][0][0]) ||
+                          (m.issued && m.issued['date-parts'] && m.issued['date-parts'][0][0]) || '');
+            volume = m.volume || '';
+            issue = m.issue || '';
+            pages = m.page || '';
+            link = `https://doi.org/${doi}`;
+          } else {
+            throw new Error('请输入纯数字 PMID 或以 10. 开头的 DOI');
+          }
+
+          const authShort = authors.length > 3 ? `${authors.slice(0, 3).join(', ')}, et al` : authors.join(', ');
+          const firstAuth = authors[0] || 'Unknown';
+          const volPart = volume ? `;${volume}${issue ? `(${issue})` : ''}${pages ? `:${pages}` : ''}` : '';
+
+          amaStr = `${authShort}. ${title}. ${journal}. ${year}${volPart}.${doi ? ` doi:${doi}` : ''}${pmid ? ` PMID: ${pmid}` : ''}`;
+          mdStr = `[${firstAuth} et al., *${journal}* (${year}) — ${title}](${link})`;
+          cnCiteStr = `参考资料：${firstAuth} et al. ${title}. ${journal} (${year}). ${doi ? 'DOI: ' + doi : 'PMID: ' + pmid}`;
+
+          document.getElementById('out-ama').textContent = amaStr;
+          document.getElementById('out-md').textContent = mdStr;
+          document.getElementById('out-cn-cite').textContent = cnCiteStr;
+          resBox.style.display = 'block';
+          statusEl.textContent = `✓ 成功拉取《${title}》`;
+        } catch (err) {
+          statusEl.textContent = '拉取失败：' + err.message;
+          resBox.style.display = 'none';
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      document.getElementById('btn-fetch-cite').addEventListener('click', fetchCitation);
+      document.getElementById('cite-id').addEventListener('keydown', e => { if (e.key === 'Enter') fetchCitation(); });
+      document.querySelectorAll('.cite-ex').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('cite-id').value = btn.dataset.id;
+          fetchCitation();
+        });
+      });
+      document.getElementById('copy-ama').addEventListener('click', () => window.PharmaDesk.copyText(amaStr, 'AMA 引用已复制 ✓'));
+      document.getElementById('copy-md').addEventListener('click', () => window.PharmaDesk.copyText(mdStr, 'Markdown 引用已复制 ✓'));
+      document.getElementById('copy-cn-cite').addEventListener('click', () => window.PharmaDesk.copyText(cnCiteStr, '中文参考角标已复制 ✓'));
+
+      // ---- Tab 3: 顶刊科研配色板 ----
+      const PALETTES = [
+        {
+          name: 'Nature Publishing Group (NPG)',
+          desc: '高辨识度经典顶刊配色，适合机制图、多组折线与柱状图',
+          colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000']
+        },
+        {
+          name: 'The Lancet 柳叶刀',
+          desc: '沉稳深蓝与绯红对比，极适合临床试验 KM 生存曲线与森林图',
+          colors: ['#00468B', '#ED0000', '#42B540', '#0099B4', '#925E9F', '#FDAF91', '#AD002A', '#ADB6B6']
+        },
+        {
+          name: 'NEJM 新英格兰医学杂志',
+          desc: '临床医学报告经典风格，对比清晰、黑白打印也易区分',
+          colors: ['#BC3C29', '#0072B5', '#E18727', '#20854E', '#7876B1', '#6F99AD', '#FFDC91', '#EE4C97']
+        },
+        {
+          name: 'Science (AAAS)',
+          desc: '锐利明快的科研主色调，适合药物筛选与高通量数据展示',
+          colors: ['#3B4992', '#EE0000', '#008B45', '#631879', '#008280', '#BB0021', '#5F559B', '#A20056']
+        },
+        {
+          name: 'JAMA 美国医学会杂志',
+          desc: '低饱和度高级商务/医学风，适合行业研报与公众号配图',
+          colors: ['#374E55', '#DF8F44', '#00A1D5', '#B24745', '#79AF97', '#6A6599', '#80796B']
+        },
+        {
+          name: 'Okabe-Ito（色盲友好标准）',
+          desc: 'Nature 推荐的无障碍色盲友好调色板，所有读者均可清晰辨认',
+          colors: ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#000000']
+        }
+      ];
+
+      const barHeights = [88, 66, 94, 52, 74, 42, 60, 36];
+      document.getElementById('palette-list').innerHTML = PALETTES.map((p, idx) => `
+        <div class="palette-card">
+          <div class="card-title" style="margin-bottom:4px;">
+            <span>${p.name}</span>
+            <button type="button" class="btn btn-sm copy-pal-arr" data-idx="${idx}">复制色值数组</button>
+          </div>
+          <div style="font-size:13px;color:var(--text-muted);">${p.desc}</div>
+          <div class="swatch-row">
+            ${p.colors.map(hex => `
+              <button type="button" class="swatch" data-hex="${hex}" title="点击复制 ${hex}">
+                <div class="swatch-color" style="background:${hex};"></div>
+                <div class="swatch-meta">${hex}</div>
+              </button>
+            `).join('')}
+          </div>
+          <div class="mini-bars">
+            ${p.colors.map((hex, i) => `<div class="mini-bar" style="height:${barHeights[i % barHeights.length]}%;background:${hex};" title="${hex}"></div>`).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.swatch').forEach(el => {
+        el.addEventListener('click', () => window.PharmaDesk.copyText(el.dataset.hex, `已复制色值 ${el.dataset.hex} ✓`));
+      });
+      document.querySelectorAll('.copy-pal-arr').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PALETTES[Number(btn.dataset.idx)];
+          window.PharmaDesk.copyText(JSON.stringify(p.colors), `已复制 ${p.name} 色值数组 ✓`);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

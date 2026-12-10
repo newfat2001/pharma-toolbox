@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="ich">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ICH 指导原则速查（中/英官网） — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .portal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .portal-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .portal-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .portal-title { font-weight: 700; font-size: 14px; }
+    .portal-sub { font-size: 12px; color: var(--text-muted); }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .cat-btn {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cat-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    [data-theme="dark"] .cat-btn.active { color: #052e2b; }
+    .link-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .ext-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-secondary);
+      transition: all 0.12s ease;
+    }
+    .ext-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .ext-link.cde {
+      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .en-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>📚 ICH 指导原则速查</h1>
+        <p>收录 Q（质量）、S（安全性）、E（有效性）、M（多学科）高频 ICH 指导原则中英文速查；英文直达 ICH 官网，中文版直达国家药监局 CDE 官方专栏。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <!-- 官网直达总入口 -->
+    <div class="portal-grid">
+      <a class="portal-card" href="https://www.cde.org.cn/ichWeb/guideIch" target="_blank" rel="noopener noreferrer">
+        <div>
+          <div class="portal-title">🇨🇳 CDE · ICH 指导原则专栏</div>
+          <div class="portal-sub">中文翻译稿、实施公告汇总</div>
+        </div>
+        <span class="badge badge-accent">中文官网 ↗</span>
+      </a>
+      <a class="portal-card" href="https://www.ich.org/page/quality-guidelines" target="_blank" rel="noopener noreferrer">
+        <div>
+          <div class="portal-title">Q · Quality 质量指导原则</div>
+          <div class="portal-sub">ich.org 官方英文原文</div>
+        </div>
+        <span class="badge badge-blue">ICH ↗</span>
+      </a>
+      <a class="portal-card" href="https://www.ich.org/page/safety-guidelines" target="_blank" rel="noopener noreferrer">
+        <div>
+          <div class="portal-title">S · Safety 安全性指导原则</div>
+          <div class="portal-sub">ich.org 官方英文原文</div>
+        </div>
+        <span class="badge badge-amber">ICH ↗</span>
+      </a>
+      <a class="portal-card" href="https://www.ich.org/page/efficacy-guidelines" target="_blank" rel="noopener noreferrer">
+        <div>
+          <div class="portal-title">E · Efficacy 有效性指导原则</div>
+          <div class="portal-sub">ich.org 官方英文原文</div>
+        </div>
+        <span class="badge badge-green">ICH ↗</span>
+      </a>
+      <a class="portal-card" href="https://www.ich.org/page/multidisciplinary-guidelines" target="_blank" rel="noopener noreferrer">
+        <div>
+          <div class="portal-title">M · Multidisciplinary 多学科</div>
+          <div class="portal-sub">ich.org 官方英文原文</div>
+        </div>
+        <span class="badge badge-purple">ICH ↗</span>
+      </a>
+    </div>
+
+    <div class="card">
+      <div class="filter-bar">
+        <div class="btn-row" id="ich-cats">
+          <button type="button" class="cat-btn active" data-cat="ALL">全部</button>
+          <button type="button" class="cat-btn" data-cat="Q">Q · 质量</button>
+          <button type="button" class="cat-btn" data-cat="S">S · 安全性</button>
+          <button type="button" class="cat-btn" data-cat="E">E · 有效性/临床</button>
+          <button type="button" class="cat-btn" data-cat="M">M · 多学科</button>
+        </div>
+        <input type="text" class="input" id="ich-search" style="max-width:340px;padding:7px 12px;" placeholder="搜索编号或关键词（如 E6、GCP、杂质、DDI、M10、稳定性）...">
+      </div>
+
+      <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;" id="ich-count">—</div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:105px;">编号</th>
+              <th style="width:70px;">分类</th>
+              <th>指导原则中英文名称 &amp; 核心要点</th>
+              <th style="width:230px;">官网直达链接</th>
+            </tr>
+          </thead>
+          <tbody id="ich-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      const ICH_CAT_URL = {
+        Q: 'https://www.ich.org/page/quality-guidelines',
+        S: 'https://www.ich.org/page/safety-guidelines',
+        E: 'https://www.ich.org/page/efficacy-guidelines',
+        M: 'https://www.ich.org/page/multidisciplinary-guidelines'
+      };
+      const CDE_ICH_URL = 'https://www.cde.org.cn/ichWeb/guideIch';
+
+      const CAT_BADGE = {
+        Q: 'badge-blue',
+        S: 'badge-amber',
+        E: 'badge-green',
+        M: 'badge-purple'
+      };
+
+      const GUIDELINES = [
+        // ---- Q 质量 ----
+        { code: 'Q1A(R2)', cat: 'Q', cn: '新原料药和制剂的稳定性试验', en: 'Stability Testing of New Drug Substances and Products', note: '长期、加速、中间稳定性条件与效期制定核心依据。' },
+        { code: 'Q1B', cat: 'Q', cn: '新原料药和制剂的光稳定性试验', en: 'Photostability Testing of New Drug Substances and Products', note: '光照箱强制降解与包装避光评估标准。' },
+        { code: 'Q2(R2)', cat: 'Q', cn: '分析方法验证', en: 'Validation of Analytical Procedures', note: '专属性、线性、准确度、精密度、定量限/检测限验证规范（与 Q14 配套）。' },
+        { code: 'Q3A(R2)', cat: 'Q', cn: '新原料药中的杂质', en: 'Impurities in New Drug Substances', note: '报告阈值、鉴定阈值与质控阈值（按最大日剂量划分）。' },
+        { code: 'Q3B(R2)', cat: 'Q', cn: '新制剂中的杂质', en: 'Impurities in New Drug Products', note: '制剂降解产物的控制阈值与安全性鉴定要求。' },
+        { code: 'Q3C(R9)', cat: 'Q', cn: '杂质：残留溶剂指导原则', en: 'Impurities: Guideline for Residual Solvents', note: '1/2/3 类残留溶剂 PDE 与限度标准（持续修订）。' },
+        { code: 'Q3D(R2)', cat: 'Q', cn: '元素杂质指导原则', en: 'Guideline for Elemental Impurities', note: '重金属及催化残留元素（1/2A/2B/3 类）每日允许暴露量 PDE。' },
+        { code: 'Q5A(R2)', cat: 'Q', cn: '生物技术产品病毒安全性评价', en: 'Viral Safety Evaluation of Biotechnology Products', note: '单抗/重组蛋白/细胞系病毒清除验证标准（R2 新增 NGS 与连续生产）。' },
+        { code: 'Q5C', cat: 'Q', cn: '生物技术/生物制品稳定性试验', en: 'Stability Testing of Biotechnological/Biological Products', note: '蛋白、多肽与抗体药物稳定性设计与效价评估。' },
+        { code: 'Q5E', cat: 'Q', cn: '生物技术/生物制品生产工艺变更前后的可比性', en: 'Comparability of Biotechnological/Biological Products', note: '生物药 CMC 工艺变更可比性研究（理化、活性、非临床/临床桥接）。' },
+        { code: 'Q6A / Q6B', cat: 'Q', cn: '化药 / 生物制品质量标准与检测方法', en: 'Specifications: Test Procedures and Acceptance Criteria', note: '制定原料药及制剂放行标准与货架期标准的决策树。' },
+        { code: 'Q7', cat: 'Q', cn: '原料药优良制造规范 (API GMP)', en: 'Good Manufacturing Practice Guide for Active Pharmaceutical Ingredients', note: '全球原料药 GMP 通用核心规范。' },
+        { code: 'Q8(R2)', cat: 'Q', cn: '药物研发 (QbD 质量源于设计)', en: 'Pharmaceutical Development', note: 'QTPP、CQA、设计空间（Design Space）与控制策略理念。' },
+        { code: 'Q9(R1)', cat: 'Q', cn: '质量风险管理 (QRM)', en: 'Quality Risk Management', note: 'FMEA、风险评估与生命周期风险控制（R1 强化供应短缺与主观性管理）。' },
+        { code: 'Q10', cat: 'Q', cn: '药品质量体系 (PQS)', en: 'Pharmaceutical Quality System', note: '贯通研发、技术转移、商业化生产与退市的质量管理体系。' },
+        { code: 'Q11', cat: 'Q', cn: '原料药研发和生产', en: 'Development and Manufacture of Drug Substances', note: '起始物料（Starting Material）选择原则与工艺验证。' },
+        { code: 'Q12', cat: 'Q', cn: '药品生命周期管理的技术和监管考虑', en: 'Technical and Regulatory Considerations for Pharmaceutical Product Lifecycle Management', note: '既定条件（EC）、上市后变更管理方案（PACMP）。' },
+        { code: 'Q13', cat: 'Q', cn: '原料药和制剂的连续制造', en: 'Continuous Manufacturing of Drug Substances and Drug Products', note: '连续流生产批次定义、实时放行与过程分析技术（PAT）。' },
+        { code: 'Q14', cat: 'Q', cn: '分析方法开发', en: 'Analytical Procedure Development', note: '将 QbD 理念引入分析方法开发（ATP、MODR），与 Q2(R2) 联合实施。' },
+
+        // ---- S 安全性 ----
+        { code: 'S1B(R1)', cat: 'S', cn: '药物致癌性试验（含 WoE 证据权重）', en: 'Testing for Carcinogenicity of Pharmaceuticals', note: '综合证据权重评估是否可豁免 2 年期大鼠致癌性试验。' },
+        { code: 'S2(R1)', cat: 'S', cn: '人用药物遗传毒性试验和结果分析', en: 'Genotoxicity Testing and Data Interpretation', note: 'Ames 试验、微核/染色体畸变等标准遗传毒性组合策略。' },
+        { code: 'S3A', cat: 'S', cn: '毒代动力学（TK）指南', en: 'Note for Guidance on Toxicokinetics', note: '非临床毒理研究中的系统暴露量评估与安全窗计算。' },
+        { code: 'S4', cat: 'S', cn: '动物长期毒性试验期限', en: 'Duration of Chronic Toxicity Testing in Animals', note: '啮齿类（6 个月）与非啮齿类（9 个月）长毒周期规定。' },
+        { code: 'S5(R3)', cat: 'S', cn: '人用药物生殖与发育毒性评价', en: 'Detection of Reproductive and Developmental Toxicity', note: '生育力、胚胎-胎仔发育（EFD）与围产期毒性试验规范。' },
+        { code: 'S6(R1)', cat: 'S', cn: '生物技术药物的临床前安全性评价', en: 'Preclinical Safety Evaluation of Biotechnology-Derived Pharmaceuticals', note: '单抗/ADC/融合蛋白种属相关性选择、免疫原性与给药设计。' },
+        { code: 'S7A / S7B', cat: 'S', cn: '安全药理学研究 & QT 间期延长评价 (hERG)', en: 'Safety Pharmacology Studies & Non-Clinical Evaluation of QT Interval', note: '中枢/心血管/呼吸核心组合实验及 hERG 心脏安全性评估。' },
+        { code: 'S8', cat: 'S', cn: '人用药物免疫毒性研究', en: 'Immunotoxicity Studies for Human Pharmaceuticals', note: '常规毒理中发现免疫异常后的专项免疫毒性评估流程。' },
+        { code: 'S9', cat: 'S', cn: '抗肿瘤药物非临床评价', en: 'Nonclinical Evaluation for Anticancer Pharmaceuticals', note: '晚期肿瘤药 IND 支持性毒理（允许缩短周期、STD10/HNSTD 确定 FIH 剂量）。' },
+        { code: 'S10', cat: 'S', cn: '药物光安全性评价', en: 'Photosafety Evaluation of Pharmaceuticals', note: '紫外可见吸收（MEC > 1000）与 3T3 NRU 光毒性评估决策。' },
+        { code: 'S11', cat: 'S', cn: '支持儿科用药开发的非临床安全性评价', en: 'Nonclinical Safety Testing in Support of Development of Paediatric Pharmaceuticals', note: '幼龄动物毒理试验（JAS）何时需要及如何设计。' },
+
+        // ---- E 有效性/临床 ----
+        { code: 'E2A / E2B(R3)', cat: 'E', cn: '临床安全性数据管理 & 个例安全报告电子传输', en: 'Clinical Safety Data Management & E2B(R3) ICSR', note: 'SUSAR 快速报告时限（7 天/15 天）与药物警戒电子传输标准。' },
+        { code: 'E2F', cat: 'E', cn: '研发期间安全性更新报告 (DSUR)', en: 'Development Safety Update Report', note: '临床试验期间年度安全性汇总报告（DSUR）撰写规范。' },
+        { code: 'E3', cat: 'E', cn: '临床研究报告的结构与内容 (CSR)', en: 'Structure and Content of Clinical Study Reports', note: '注册申报临床总结报告（CSR）国际标准章节框架。' },
+        { code: 'E5(R1)', cat: 'E', cn: '接受国外临床数据的种族因素', en: 'Ethnic Factors in the Acceptability of Foreign Clinical Data', note: '内源性/外源性种族敏感性评估与桥接临床试验设计。' },
+        { code: 'E6(R2/R3)', cat: 'E', cn: '药物临床试验质量管理规范 (GCP)', en: 'Good Clinical Practice (GCP)', note: '临床试验伦理、受试者保护与质量源于设计（R3 全面现代化更新）。' },
+        { code: 'E8(R1)', cat: 'E', cn: '临床研究的一般考虑', en: 'General Considerations for Clinical Studies', note: '临床开发路径、质量关键因素（CTQ）与受试者参与。' },
+        { code: 'E9 / E9(R1)', cat: 'E', cn: '临床试验的统计学原则 & 估计目标 (Estimand)', en: 'Statistical Principles for Clinical Trials & Estimands', note: '样本量、随机盲法、多重性与 R1 核心框架 Estimand / 伴发事件处理。' },
+        { code: 'E10', cat: 'E', cn: '临床试验中对照组的选择', en: 'Choice of Control Group and Related Issues', note: '安慰剂对照、阳性药对照、非劣效与外部历史对照原则。' },
+        { code: 'E14', cat: 'E', cn: '非抗心律失常药物致 QT/QTc 间期延长临床评价', en: 'Clinical Evaluation of QT/QTc Interval Prolongation (TQT)', note: '全面 QT 研究（TQT）及浓度-QTc（C-QTc）模型替代策略。' },
+        { code: 'E17', cat: 'E', cn: '多区域临床试验计划与设计一般原则 (MRCT)', en: 'General Principles for Planning and Design of Multi-Regional Clinical Trials', note: '全球同步研发、区域样本量分配与一致性评估核心指南。' },
+
+        // ---- M 多学科 ----
+        { code: 'M3(R2)', cat: 'M', cn: '支持药物进行临床试验和上市的非临床安全性研究', en: 'Nonclinical Safety Studies for the Conduct of Human Clinical Trials', note: 'IND 与各期临床所需的毒理周期、生殖毒理、FIH 剂量衔接总纲。' },
+        { code: 'M4', cat: 'M', cn: '人用药物注册申请通用技术文档 (CTD)', en: 'The Common Technical Document (CTD)', note: '模块 1–5 申报资料标准结构（M4Q 质量 / M4S 非临床 / M4E 临床）。' },
+        { code: 'M7(R2)', cat: 'M', cn: '评估和控制药物中 DNA 反应性（致突变）杂质', en: 'Assessment and Control of DNA Reactive (Mutagenic) Impurities', note: '基因毒性杂质 TTC = 1.5 μg/天、LTL 阶梯限度与亚硝胺控制基础。' },
+        { code: 'M9', cat: 'M', cn: '基于生物药剂学分类系统（BCS）的生物等效性豁免', en: 'Biopharmaceutics Classification System-Based Biowaivers', note: 'BCS I 类与 III 类固体制剂豁免人体 BE 试验的溶解度/渗透性标准。' },
+        { code: 'M10', cat: 'M', cn: '生物分析方法验证及样品分析', en: 'Bioanalytical Method Validation and Study Sample Analysis', note: 'LC-MS/MS 与配体结合法（LBA）用于 PK/TK 生物样本检测验证金标准。' },
+        { code: 'M12', cat: 'M', cn: '药物相互作用研究 (DDI)', en: 'Drug Interaction Studies', note: '2024 最新定稿：CYP 酶与转运体介导的体外/临床 DDI 评价统一国际标准。' }
+      ];
+
+      let activeCat = 'ALL';
+      const tbody = document.getElementById('ich-tbody');
+      const searchEl = document.getElementById('ich-search');
+      const countEl = document.getElementById('ich-count');
+
+      function render() {
+        const q = searchEl.value.trim().toLowerCase();
+        const list = GUIDELINES.filter(g => {
+          if (activeCat !== 'ALL' && g.cat !== activeCat) return false;
+          if (!q) return true;
+          return [g.code, g.cat, g.cn, g.en, g.note].join(' ').toLowerCase().includes(q);
+        });
+
+        countEl.textContent = `当前显示 ${list.length} / ${GUIDELINES.length} 条高频 ICH 指导原则（均支持新标签页直达官网）`;
+
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:26px;">未找到匹配的指导原则，可尝试直接点击上方官网入口检索</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = list.map(g => {
+          const ichSearchUrl = `https://www.ich.org/search?search_api_fulltext=${encodeURIComponent(g.code.split(' ')[0])}`;
+          const ichCatUrl = ICH_CAT_URL[g.cat];
+          return `
+            <tr>
+              <td class="mono" style="font-weight:800;color:var(--accent);">${g.code}</td>
+              <td><span class="badge ${CAT_BADGE[g.cat]}">${g.cat} 类</span></td>
+              <td>
+                <div style="font-weight:700;">${g.cn}</div>
+                <div class="en-sub">${g.en}</div>
+                <div style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">${g.note}</div>
+              </td>
+              <td>
+                <div class="link-group">
+                  <a class="ext-link cde" href="${CDE_ICH_URL}" target="_blank" rel="noopener noreferrer" title="打开国家药监局 CDE ICH 中文指导原则专栏">🇨🇳 CDE 中文 ↗</a>
+                  <a class="ext-link" href="${ichCatUrl}" target="_blank" rel="noopener noreferrer" title="打开 ICH 官网该分类目录">🌐 ICH 目录 ↗</a>
+                  <a class="ext-link" href="${ichSearchUrl}" target="_blank" rel="noopener noreferrer" title="在 ICH 官网精确检索 ${g.code}">🔍 ICH 搜原文 ↗</a>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('ich-cats').addEventListener('click', (e) => {
+        const btn = e.target.closest('.cat-btn');
+        if (!btn) return;
+        activeCat = btn.dataset.cat;
+        document.querySelectorAll('#ich-cats .cat-btn').forEach(b => b.classList.toggle('active', b === btn));
+        render();
+      });
+      searchEl.addEventListener('input', render);
+      render();
+    })();
+  </script>
+</body>
+</html>

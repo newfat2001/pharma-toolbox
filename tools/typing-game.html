@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="typing-game">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>英文打字消除 — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .arena {
+      position: relative;
+      width: 100%;
+      height: 440px;
+      border-radius: var(--radius-lg);
+      background: radial-gradient(circle at 50% 0%, #16243d 0%, #0b1220 75%);
+      border: 1.5px solid var(--border-strong);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .danger-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 24px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(248, 113, 113, 0.7), transparent);
+      pointer-events: none;
+    }
+
+    .fall-word {
+      position: absolute;
+      top: 0;
+      left: 0;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      color: #f1f5f9;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+      will-change: transform;
+    }
+
+    .fall-word.locked {
+      border-color: #2dd4bf;
+      background: rgba(15, 118, 110, 0.35);
+      box-shadow: 0 0 18px rgba(45, 212, 191, 0.45);
+      z-index: 5;
+    }
+
+    .fall-word.danger {
+      border-color: #f87171;
+    }
+
+    .w-done { color: #34d399; }
+    .w-next { color: #fde047; text-decoration: underline; }
+    .w-rest { color: #e2e8f0; }
+
+    .pop-burst {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 800;
+      color: #34d399;
+      pointer-events: none;
+      animation: burstUp 0.55s ease-out forwards;
+    }
+
+    @keyframes burstUp {
+      0%   { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-28px) scale(1.2); }
+    }
+
+    .arena-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      background: rgba(11, 17, 32, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #f8fafc;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .arena-overlay.hidden { display: none; }
+
+    .arena-overlay h2 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 800;
+    }
+
+    .arena-overlay p {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 14px;
+      max-width: 420px;
+    }
+
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .lives-bar {
+      font-size: 17px;
+      letter-spacing: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>⌨️ 英文打字消除</h1>
+        <p>屏幕上方持续掉落字母或英文单词，直接敲击键盘精准锁定并消除！内置「药学生物高频词库」「通用词汇」「单字母热身」三套模式。</p>
+      </div>
+      <a class="back-link" href="../index.html">← 返回工具箱</a>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:16px;">
+      <div class="stat-box highlight">
+        <span class="stat-label">当前得分 / 最高分</span>
+        <span class="stat-value" id="tp-score">0</span>
+        <span class="stat-sub" id="tp-best">历史最高: 0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">连击 Combo</span>
+        <span class="stat-value" id="tp-combo">0×</span>
+        <span class="stat-sub" id="tp-cleared">已消除: 0 词</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">实时打字速度 (WPM)</span>
+        <span class="stat-value" id="tp-wpm">0</span>
+        <span class="stat-sub" id="tp-acc">准确率: 100%</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">剩余生命值</span>
+        <span class="stat-value lives-bar" id="tp-lives">❤️❤️❤️❤️❤️</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hud-bar">
+        <div class="btn-row">
+          <select class="select" id="tp-mode" style="padding:6px 10px;font-size:13px;">
+            <option value="pharma" selected>药学生物高频词库</option>
+            <option value="general">通用英文高频词</option>
+            <option value="letters">单字母盲打热身 (A-Z)</option>
+          </select>
+          <select class="select" id="tp-speed" style="padding:6px 10px;font-size:13px;">
+            <option value="0.75">轻松速度</option>
+            <option value="1.0" selected>标准速度</option>
+            <option value="1.35">极速挑战</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-start">开始游戏</button>
+          <button type="button" class="btn btn-sm" id="btn-pause" disabled>暂停</button>
+        </div>
+      </div>
+
+      <div class="arena" id="tp-arena">
+        <div class="danger-line"></div>
+        <div class="arena-overlay" id="tp-overlay">
+          <h2 id="ov-title">⌨️ 准备好开始敲键盘了吗？</h2>
+          <p id="ov-desc">点击下方按钮开始。直接输入英文字符即可自动锁定最靠下的匹配目标，敲完整个单词即刻消除！按 ESC 可取消当前锁定。</p>
+          <button type="button" class="btn btn-primary" id="btn-ov-start" style="padding:10px 26px;font-size:15px;">▶ 开始挑战</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;font-size:12.5px;color:var(--text-muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <span>提示：确保输入法已切换为<strong>英文状态</strong>；按 <code>ESC</code> 可解除当前单词锁定。</span>
+        <span id="tp-last-key">等待输入…</span>
+      </div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      const WORDS_PHARMA = [
+        'kinase', 'peptide', 'antibody', 'placebo', 'efficacy', 'potency', 'receptor', 'pathway',
+        'clinical', 'dosage', 'binding', 'inhibitor', 'oncology', 'molecule', 'biomarker', 'covalent',
+        'affinity', 'toxicity', 'survival', 'endpoint', 'baseline', 'clearance', 'payload', 'conjugate',
+        'protocol', 'mutation', 'cytokine', 'ligand', 'assay', 'enzyme', 'protein', 'tablet',
+        'vaccine', 'antigen', 'insulin', 'generic', 'patent', 'orphan', 'cohort', 'median',
+        'hazard', 'safety', 'buffer', 'solute', 'molar', 'isomer', 'chiral', 'target',
+        'dosing', 'stable', 'sterile', 'plasma', 'serum', 'liver', 'renal', 'tumor',
+        'genome', 'primer', 'codon', 'helix', 'trial', 'phase', 'drug', 'dose'
+      ];
+
+      const WORDS_GENERAL = [
+        'focus', 'write', 'draft', 'table', 'chart', 'index', 'logic', 'speed',
+        'brain', 'spark', 'clean', 'light', 'quick', 'shift', 'scale', 'graph',
+        'value', 'trend', 'model', 'paper', 'study', 'quote', 'notes', 'cloud',
+        'build', 'craft', 'frame', 'pixel', 'style', 'theme', 'score', 'bonus',
+        'happy', 'fresh', 'green', 'ocean', 'river', 'stone', 'plant', 'music',
+        'earth', 'space', 'orbit', 'laser', 'pulse', 'clock', 'piano', 'maple'
+      ];
+
+      const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
+      const BEST_KEY = 'pharmadesk_typing_best';
+
+      const arena = document.getElementById('tp-arena');
+      const overlay = document.getElementById('tp-overlay');
+      const btnStart = document.getElementById('btn-start');
+      const btnPause = document.getElementById('btn-pause');
+
+      let running = false;
+      let paused = false;
+      let rafId = null;
+      let lastTs = 0;
+      let spawnTimer = 0;
+      let startPlayTs = 0;
+
+      let items = [];
+      let lockedItem = null;
+      let score = 0;
+      let best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+      let combo = 0;
+      let lives = 5;
+      let cleared = 0;
+      let keyHits = 0;
+      let keyTotal = 0;
+
+      document.getElementById('tp-best').textContent = `历史最高: ${best}`;
+
+      function updateHUD() {
+        document.getElementById('tp-score').textContent = score.toLocaleString('zh-CN');
+        document.getElementById('tp-best').textContent = `历史最高: ${best.toLocaleString('zh-CN')}`;
+        document.getElementById('tp-combo').textContent = `${combo}×`;
+        document.getElementById('tp-cleared').textContent = `已消除: ${cleared} 词`;
+        document.getElementById('tp-lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 5 - lives));
+
+        const mins = Math.max(1 / 60, (Date.now() - startPlayTs) / 60000);
+        const wpm = running ? Math.round((keyHits / 5) / mins) : 0;
+        const acc = keyTotal > 0 ? Math.round((keyHits / keyTotal) * 100) : 100;
+        document.getElementById('tp-wpm').textContent = wpm;
+        document.getElementById('tp-acc').textContent = `准确率: ${acc}%`;
+      }
+
+      function getPool() {
+        const m = document.getElementById('tp-mode').value;
+        if (m === 'letters') return LETTERS;
+        if (m === 'general') return WORDS_GENERAL;
+        return WORDS_PHARMA;
+      }
+
+      function renderWordEl(item) {
+        const done = item.text.slice(0, item.typed);
+        const nextCh = item.text[item.typed] || '';
+        const rest = item.text.slice(item.typed + 1);
+        item.el.innerHTML = `<span class="w-done">${done}</span><span class="w-next">${nextCh}</span><span class="w-rest">${rest}</span>`;
+        item.el.classList.toggle('locked', item === lockedItem);
+        item.el.classList.toggle('danger', item.y > arena.clientHeight - 105);
+        item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0)`;
+      }
+
+      function spawnWord() {
+        const pool = getPool();
+        const activeFirst = new Set(items.map(it => it.text[0]));
+        // 尽量避免同首字母同时过多冲突
+        let text = pool[Math.floor(Math.random() * pool.length)];
+        for (let tries = 0; tries < 8 && activeFirst.has(text[0]); tries++) {
+          text = pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        const el = document.createElement('div');
+        el.className = 'fall-word';
+        el.textContent = text;
+        arena.appendChild(el);
+
+        const maxX = Math.max(20, arena.clientWidth - el.offsetWidth - 20);
+        const x = 14 + Math.random() * (maxX - 14);
+        const speedMult = parseFloat(document.getElementById('tp-speed').value) || 1;
+        const levelBoost = 1 + Math.min(1.2, cleared * 0.025);
+        const baseVy = document.getElementById('tp-mode').value === 'letters' ? 68 : 44;
+        const vy = (baseVy + Math.random() * 18) * speedMult * levelBoost;
+
+        const item = { text, typed: 0, x, y: -36, vy, el };
+        renderWordEl(item);
+        items.push(item);
+      }
+
+      function showBurst(x, y, txt) {
+        const b = document.createElement('div');
+        b.className = 'pop-burst';
+        b.textContent = txt;
+        b.style.left = x + 'px';
+        b.style.top = y + 'px';
+        arena.appendChild(b);
+        setTimeout(() => b.remove(), 580);
+      }
+
+      function clearArena() {
+        items.forEach(it => it.el.remove());
+        items = [];
+        lockedItem = null;
+      }
+
+      function startGame() {
+        clearArena();
+        score = 0; combo = 0; lives = 5; cleared = 0; keyHits = 0; keyTotal = 0;
+        running = true;
+        paused = false;
+        startPlayTs = Date.now();
+        lastTs = performance.now();
+        spawnTimer = 0.2;
+        overlay.classList.add('hidden');
+        btnStart.textContent = '重新开始';
+        btnPause.disabled = false;
+        btnPause.textContent = '暂停';
+        spawnWord();
+        updateHUD();
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function endGame() {
+        running = false;
+        paused = false;
+        cancelAnimationFrame(rafId);
+        btnPause.disabled = true;
+        if (score > best) {
+          best = score;
+          localStorage.setItem(BEST_KEY, String(best));
+        }
+        updateHUD();
+        document.getElementById('ov-title').textContent = '🏁 本局结束！';
+        const acc = keyTotal > 0 ? Math.round((keyHits / keyTotal) * 100) : 100;
+        document.getElementById('ov-desc').textContent = `最终得分 ${score} 分 · 消除 ${cleared} 个词 · 准确率 ${acc}%（最高纪录 ${best} 分）`;
+        document.getElementById('btn-ov-start').textContent = '↻ 再来一局';
+        overlay.classList.remove('hidden');
+      }
+
+      function loop(now) {
+        if (!running || paused) return;
+        const dt = Math.min(0.08, (now - lastTs) / 1000);
+        lastTs = now;
+
+        const speedMult = parseFloat(document.getElementById('tp-speed').value) || 1;
+        const isLetter = document.getElementById('tp-mode').value === 'letters';
+        const interval = Math.max(0.55, ((isLetter ? 1.15 : 2.15) - Math.min(0.95, cleared * 0.02)) / speedMult);
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0 && items.length < 10) {
+          spawnWord();
+          spawnTimer = interval;
+        }
+
+        const floorY = arena.clientHeight - 36;
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          it.y += it.vy * dt;
+          if (it.y >= floorY) {
+            it.el.remove();
+            items.splice(i, 1);
+            if (lockedItem === it) lockedItem = null;
+            combo = 0;
+            lives--;
+            updateHUD();
+            if (lives <= 0) { endGame(); return; }
+          } else {
+            renderWordEl(it);
+          }
+        }
+
+        updateHUD();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function handleKey(e) {
+        if (!running || paused) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (e.key === 'Escape') {
+          if (lockedItem) {
+            lockedItem.typed = 0;
+            const prev = lockedItem;
+            lockedItem = null;
+            renderWordEl(prev);
+          }
+          return;
+        }
+
+        if (!/^[a-zA-Z]$/.test(e.key)) return;
+        e.preventDefault();
+        const ch = e.key.toLowerCase();
+        keyTotal++;
+        document.getElementById('tp-last-key').textContent = `最近按键: ${ch.toUpperCase()}`;
+
+        if (!lockedItem) {
+          // 锁定最靠下（y 最大）且首字母匹配的目标
+          const matches = items.filter(it => it.text[0] === ch).sort((a, b) => b.y - a.y);
+          if (matches.length) {
+            lockedItem = matches[0];
+          } else {
+            combo = 0;
+            updateHUD();
+            return;
+          }
+        }
+
+        if (lockedItem.text[lockedItem.typed] === ch) {
+          keyHits++;
+          lockedItem.typed++;
+          if (lockedItem.typed >= lockedItem.text.length) {
+            combo++;
+            cleared++;
+            const pts = (lockedItem.text.length * 10) + Math.min(50, combo * 5);
+            score += pts;
+            if (score > best) {
+              best = score;
+              localStorage.setItem(BEST_KEY, String(best));
+            }
+            showBurst(lockedItem.x, lockedItem.y, `+${pts}`);
+            lockedItem.el.remove();
+            items = items.filter(it => it !== lockedItem);
+            lockedItem = null;
+          } else {
+            renderWordEl(lockedItem);
+          }
+        } else {
+          combo = 0;
+        }
+        updateHUD();
+      }
+
+      btnStart.addEventListener('click', startGame);
+      document.getElementById('btn-ov-start').addEventListener('click', startGame);
+      btnPause.addEventListener('click', () => {
+        if (!running) return;
+        paused = !paused;
+        btnPause.textContent = paused ? '继续' : '暂停';
+        if (!paused) {
+          lastTs = performance.now();
+          rafId = requestAnimationFrame(loop);
+        }
+      });
+      document.addEventListener('keydown', handleKey);
+    })();
+  </script>
+</body>
+</html>
