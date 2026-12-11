@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-root=".." data-tool="fih-dose">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>I 期首次给药剂量推算 (FIH) — PharmaDesk</title>
+  <link rel="stylesheet" href="../common.css">
+  <style>
+    .mode-panel { display: none; }
+    .mode-panel.active { display: block; }
+    .species-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .sentence-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      line-height: 1.75;
+    }
+    .sensitive-row {
+      background: var(--accent-soft);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <main class="page-container">
+    <div class="tool-header">
+      <div class="tool-title-group">
+        <h1>💉 I 期临床首次给药剂量推算 (FIH)</h1>
+        <p>全面覆盖 FDA (2005) NOAEL/HED 最大推荐起始剂量（MRSD）、ICH S9 抗肿瘤药 STD₁₀ / HNSTD 法、高风险生物药 MABEL 受体占有率法，以及改良斐波那契爬坡梯度表。</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-soft btn-sm" href="sample-size.html">去算 I 期样本量 →</a>
+        <a class="back-link" href="../index.html">← 返回工具箱</a>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="noael">NOAEL 法 (MRSD · 常规新药)</button>
+      <button type="button" class="tab-btn" data-tab="s9">ICH S9 法 (STD₁₀ / HNSTD · 抗肿瘤)</button>
+      <button type="button" class="tab-btn" data-tab="mabel">MABEL 法 (RO% · 高风险生物药/双抗)</button>
+    </div>
+
+    <!-- ==================== Tab 1: NOAEL 法 (FDA 2005) ==================== -->
+    <section class="mode-panel active" id="panel-noael">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>临床前毒理 NOAEL 数据（支持多种属对比）</span>
+            <div class="btn-row">
+              <button type="button" class="chip noael-preset" data-mode="small">口服小分子示例</button>
+              <button type="button" class="chip noael-preset" data-mode="mab">大分子单抗示例</button>
+            </div>
+          </div>
+
+          <div id="species-list"></div>
+          <div class="btn-row" style="margin-bottom:14px;">
+            <button type="button" class="btn btn-sm" id="btn-add-species">+ 添加动物种属</button>
+          </div>
+
+          <div class="field">
+            <label style="justify-content:flex-start;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="n-mab-mode">
+              大分子蛋白 / 单抗（MW &gt; 100 kDa 且血管内给药）：按 FDA 指南采用 <strong>1:1 体重换算</strong>（不按体表面积 Kₘ 缩放）
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>安全因子 Safety Factor (SF) <span class="field-hint">FDA 默认 10</span></label>
+              <input type="number" step="1" min="1" max="1000" class="input mono" id="n-sf" value="10">
+            </div>
+            <div class="field">
+              <label>成人参考体重 (kg) <span class="field-hint">常规 60 或 70 kg</span></label>
+              <input type="number" step="1" min="30" max="120" class="input mono" id="n-bw" value="60">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>MRSD 推算结果</span>
+            <div class="btn-row">
+              <button type="button" class="btn btn-soft btn-sm" id="btn-fib-noael">带入下方爬坡梯度 ↓</button>
+              <button type="button" class="btn btn-sm" id="btn-copy-noael">复制依据</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">最大推荐起始剂量 (MRSD)</span>
+              <span class="stat-value" id="n-mrsd-total">—</span>
+              <span class="stat-sub" id="n-mrsd-mgkg">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">最敏感种属 HED</span>
+              <span class="stat-value" id="n-min-hed">—</span>
+              <span class="stat-sub" id="n-sens-sp">—</span>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom:12px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>动物种属</th>
+                  <th class="num">NOAEL (mg/kg)</th>
+                  <th class="num">换算系数</th>
+                  <th class="num">HED (mg/kg)</th>
+                  <th class="num">MRSD (mg/人)</th>
+                </tr>
+              </thead>
+              <tbody id="n-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="sentence-box" id="n-sentence">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Tab 2: ICH S9 抗肿瘤法 ==================== -->
+    <section class="mode-panel" id="panel-s9">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>ICH S9 抗肿瘤药 FIH 推算参数</span>
+            <div class="btn-row">
+              <button type="button" class="chip s9-preset" data-rule="std10" data-sp="6" data-dose="30">小分子大鼠 STD₁₀</button>
+              <button type="button" class="chip s9-preset" data-rule="hnstd" data-sp="12" data-dose="15">ADC/生物药猴 HNSTD</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>ICH S9 推算路径</label>
+            <select class="select" id="s9-rule">
+              <option value="std10" selected>啮齿类 1/10 STD₁₀ 法（小分子抗肿瘤药首选）</option>
+              <option value="hnstd">非啮齿类 1/6 HNSTD 法（生物药 / ADC / 非啮齿更敏感时）</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>毒理试验种属</label>
+              <select class="select" id="s9-sp">
+                <option value="3">小鼠 Mouse (Kₘ = 3)</option>
+                <option value="6" selected>大鼠 Rat (Kₘ = 6)</option>
+                <option value="12">食蟹猴 Monkey (Kₘ = 12)</option>
+                <option value="20">比格犬 Dog (Kₘ = 20)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label id="s9-dose-lbl">动物 STD₁₀ 剂量 (mg/kg)</label>
+              <input type="number" step="any" min="0.001" class="input mono" id="s9-dose" value="30">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>成人参考体重 (kg)</label>
+              <input type="number" step="1" class="input mono" id="s9-bw" value="60">
+            </div>
+            <div class="field">
+              <label>成人参考体表面积 BSA (m²)</label>
+              <input type="number" step="0.01" class="input mono" id="s9-bsa" value="1.62">
+            </div>
+          </div>
+
+          <div class="field">
+            <label style="justify-content:flex-start;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="s9-mab"> 生物大分子按体重 1:1 换算（仅在单抗静脉给药 HNSTD 法适用）
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>ICH S9 推荐起始剂量</span>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-fib-s9">带入下方爬坡梯度 ↓</button>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">固定给药总剂量</span>
+              <span class="stat-value" id="s9-out-mg">—</span>
+              <span class="stat-sub">按固定剂量 Flat Dose</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">按体重剂量</span>
+              <span class="stat-value" style="font-size:18px;" id="s9-out-mgkg">—</span>
+              <span class="stat-sub">mg/kg</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">按体表面积剂量</span>
+              <span class="stat-value" style="font-size:18px;" id="s9-out-mgm2">—</span>
+              <span class="stat-sub">mg/m²</span>
+            </div>
+          </div>
+
+          <div class="callout" style="margin-bottom:12px;">
+            <span id="s9-note">—</span>
+          </div>
+
+          <div class="sentence-box" id="s9-sentence">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Tab 3: MABEL 法 ==================== -->
+    <section class="mode-panel" id="panel-mabel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span>MABEL 受体占有率法（CD3 双抗 / 激动剂等高风险分子）</span>
+            <div class="btn-row">
+              <button type="button" class="chip mabel-preset" data-kd="2.5" data-ro="10" data-mw="150000" data-vd="45" data-fu="100">T 细胞双抗 (Kd 2.5 nM)</button>
+              <button type="button" class="chip mabel-preset" data-kd="0.8" data-ro="20" data-mw="148000" data-vd="45" data-fu="100">高亲和力激动单抗</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>体外结合 K_d 或最敏感 EC₅₀ (nM)</label>
+              <input type="number" step="any" min="0.0001" class="input mono" id="mb-kd" value="2.5">
+            </div>
+            <div class="field">
+              <label>目标初始受体占有率 RO (%) <span class="field-hint">常选 10%–20%</span></label>
+              <input type="number" step="1" min="1" max="90" class="input mono" id="mb-ro" value="10">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>药物分子量 MW (Da) <span class="field-hint">IgG ≈ 150,000</span></label>
+              <input type="number" step="any" min="100" class="input mono" id="mb-mw" value="150000">
+            </div>
+            <div class="field">
+              <label>预测中央室分布容积 V_d (mL/kg) <span class="field-hint">血浆容积 ~45</span></label>
+              <input type="number" step="any" min="1" class="input mono" id="mb-vd" value="45">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>血浆游离分数 f_u (%) <span class="field-hint">单抗通常 100%</span></label>
+              <input type="number" step="1" min="0.1" max="100" class="input mono" id="mb-fu" value="100">
+            </div>
+            <div class="field">
+              <label>成人参考体重 (kg)</label>
+              <input type="number" step="1" class="input mono" id="mb-bw" value="60">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>MABEL 起始剂量推算结果</span>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-fib-mabel">带入下方爬坡梯度 ↓</button>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="stat-box highlight">
+              <span class="stat-label">MABEL 推荐起始总剂量</span>
+              <span class="stat-value" id="mb-total">—</span>
+              <span class="stat-sub" id="mb-mgkg">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">目标初始血药浓度 C_max</span>
+              <span class="stat-value" style="font-size:18px;" id="mb-conc">—</span>
+              <span class="stat-sub" id="mb-conc-nm">—</span>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>受体占有率 RO</th>
+                  <th class="num">目标浓度 (nM)</th>
+                  <th class="num">质量浓度</th>
+                  <th class="num">按体重剂量</th>
+                  <th class="num">成人单次总剂量</th>
+                </tr>
+              </thead>
+              <tbody id="mb-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 底部联动：改良斐波那契爬坡梯度 ==================== -->
+    <div class="card" style="margin-top:18px;">
+      <div class="card-title">
+        <span>改良斐波那契（Modified Fibonacci）I 期爬坡剂量梯度表</span>
+        <div class="btn-row">
+          <label style="font-size:13px;font-weight:500;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;">
+            起始剂量：
+            <input type="number" step="any" class="input mono" id="fib-start" value="10" style="width:92px;padding:4px 8px;">
+            <select class="select" id="fib-unit" style="padding:4px 8px;">
+              <option value="mg" selected>mg</option>
+              <option value="μg">μg</option>
+              <option value="mg/kg">mg/kg</option>
+              <option value="mg/m²">mg/m²</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-sm" id="btn-copy-fib">复制 Markdown 梯度表</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>剂量水平 (DL)</th>
+              <th class="num">较上一级增幅</th>
+              <th class="num">理论计算剂量</th>
+              <th class="num">临床取整建议值</th>
+              <th class="num">相对起始剂量倍数</th>
+            </tr>
+          </thead>
+          <tbody id="fib-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="../tools.js"></script>
+  <script src="../common.js"></script>
+  <script>
+    (function () {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      const SPECIES_OPTS = [
+        { id: 'mouse', name: '小鼠 Mouse', km: 3 },
+        { id: 'rat', name: '大鼠 Rat', km: 6 },
+        { id: 'hamster', name: '仓鼠 Hamster', km: 5 },
+        { id: 'gpig', name: '豚鼠 Guinea pig', km: 8 },
+        { id: 'rabbit', name: '家兔 Rabbit', km: 12 },
+        { id: 'monkey', name: '食蟹猴 Monkey', km: 12 },
+        { id: 'dog', name: '比格犬 Dog', km: 20 },
+        { id: 'minipig', name: '小型猪 Minipig', km: 35 }
+      ];
+
+      function fmtSmart(v) {
+        if (!Number.isFinite(v)) return '—';
+        const a = Math.abs(v);
+        if (a >= 100) return v.toFixed(1);
+        if (a >= 1) return v.toFixed(2);
+        if (a >= 0.01) return v.toFixed(3);
+        return v.toExponential(2);
+      }
+
+      function fmtDoseMass(mg) {
+        if (mg >= 1) return `${fmtSmart(mg)} mg`;
+        return `${fmtSmart(mg * 1000)} μg`;
+      }
+
+      function clinicalRound(v) {
+        if (v <= 0) return 0;
+        const exp = Math.floor(Math.log10(v));
+        const base = Math.pow(10, exp);
+        const norm = v / base;
+        const nice = norm < 1.15 ? 1 : norm < 1.35 ? 1.2 : norm < 1.75 ? 1.5 : norm < 2.25 ? 2 :
+                     norm < 2.75 ? 2.5 : norm < 3.5 ? 3 : norm < 4.5 ? 4 : norm < 5.5 ? 5 :
+                     norm < 6.8 ? 6 : norm < 8.5 ? 8 : 10;
+        return nice * base;
+      }
+
+      // ==================== Tab 1: NOAEL 多动物种属 ====================
+      let speciesRows = [
+        { sp: 'rat', noael: 30 },
+        { sp: 'monkey', noael: 15 }
+      ];
+      let lastNoaelMg = 10;
+      let lastNoaelSentence = '';
+
+      function renderSpeciesInputs() {
+        const wrap = document.getElementById('species-list');
+        wrap.innerHTML = speciesRows.map((row, idx) => `
+          <div class="species-row" data-idx="${idx}">
+            <select class="select sp-sel">
+              ${SPECIES_OPTS.map(o => `<option value="${o.id}" ${o.id === row.sp ? 'selected' : ''}>${o.name} (Kₘ=${o.km})</option>`).join('')}
+            </select>
+            <input type="number" step="any" min="0.0001" class="input mono sp-noael" value="${row.noael}" placeholder="NOAEL (mg/kg)">
+            <button type="button" class="btn btn-sm sp-del" ${speciesRows.length <= 1 ? 'disabled' : ''}>✕</button>
+          </div>
+        `).join('');
+
+        wrap.querySelectorAll('.species-row').forEach(el => {
+          const idx = Number(el.dataset.idx);
+          el.querySelector('.sp-sel').addEventListener('change', (e) => {
+            speciesRows[idx].sp = e.target.value;
+            calcNoael();
+          });
+          el.querySelector('.sp-noael').addEventListener('input', (e) => {
+            speciesRows[idx].noael = parseFloat(e.target.value) || 0;
+            calcNoael();
+          });
+          el.querySelector('.sp-del').addEventListener('click', () => {
+            if (speciesRows.length > 1) {
+              speciesRows.splice(idx, 1);
+              renderSpeciesInputs();
+              calcNoael();
+            }
+          });
+        });
+      }
+
+      function calcNoael() {
+        const isMab = document.getElementById('n-mab-mode').checked;
+        const sf = Math.max(1, parseFloat(document.getElementById('n-sf').value) || 10);
+        const bw = Math.max(20, parseFloat(document.getElementById('n-bw').value) || 60);
+
+        const evaluated = speciesRows.map(r => {
+          const opt = SPECIES_OPTS.find(o => o.id === r.sp) || SPECIES_OPTS[1];
+          const factor = isMab ? 1 : (opt.km / 37);
+          const hed = r.noael * factor;
+          const mrsdMgKg = hed / sf;
+          const mrsdTotal = mrsdMgKg * bw;
+          return { ...r, name: opt.name, km: opt.km, factor, hed, mrsdMgKg, mrsdTotal };
+        }).filter(x => x.noael > 0);
+
+        if (!evaluated.length) return;
+        evaluated.sort((a, b) => a.hed - b.hed);
+        const sens = evaluated[0];
+        lastNoaelMg = sens.mrsdTotal;
+
+        document.getElementById('n-mrsd-total').textContent = fmtDoseMass(sens.mrsdTotal);
+        document.getElementById('n-mrsd-mgkg').textContent = `= ${fmtSmart(sens.mrsdMgKg)} mg/kg（按 ${bw} kg 成人，SF = ${sf}）`;
+        document.getElementById('n-min-hed').textContent = `${fmtSmart(sens.hed)} mg/kg`;
+        document.getElementById('n-sens-sp').textContent = `最敏感种属：${sens.name}`;
+
+        document.getElementById('n-tbody').innerHTML = evaluated.map((x, idx) => `
+          <tr class="${idx === 0 ? 'sensitive-row' : ''}">
+            <td>${x.name}${idx === 0 ? ' <span class="badge badge-accent">最敏感</span>' : ''}</td>
+            <td class="num">${fmtSmart(x.noael)}</td>
+            <td class="num">${isMab ? '1:1 (大分子)' : `${x.km}/37`}</td>
+            <td class="num">${fmtSmart(x.hed)}</td>
+            <td class="num">${fmtDoseMass(x.mrsdTotal)}</td>
+          </tr>
+        `).join('');
+
+        lastNoaelSentence =
+          `依据 FDA (2005) 首次人体最大安全起始剂量指南，在所评估的 ${evaluated.length} 个种属中，${sens.name} 为最敏感种属（NOAEL = ${sens.noael} mg/kg）。` +
+          `${isMab ? '鉴于该药为 >100 kDa 血管内给药大分子蛋白，采用 1:1 体重换算' : `按体表面积换算系数（${sens.km}/37）折算`}，得人等效剂量 HED = ${fmtSmart(sens.hed)} mg/kg；` +
+          `应用安全因子 SF = ${sf}，推算最大推荐起始剂量 MRSD 为 ${fmtSmart(sens.mrsdMgKg)} mg/kg（按 ${bw} kg 成人计约 ${fmtDoseMass(sens.mrsdTotal)}）。`;
+        document.getElementById('n-sentence').textContent = lastNoaelSentence;
+      }
+
+      document.getElementById('btn-add-species').addEventListener('click', () => {
+        speciesRows.push({ sp: 'dog', noael: 20 });
+        renderSpeciesInputs();
+        calcNoael();
+      });
+      ['n-mab-mode', 'n-sf', 'n-bw'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcNoael);
+        document.getElementById(id).addEventListener('change', calcNoael);
+      });
+      document.querySelectorAll('.noael-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.mode === 'mab') {
+            speciesRows = [{ sp: 'monkey', noael: 50 }];
+            document.getElementById('n-mab-mode').checked = true;
+            document.getElementById('n-sf').value = 10;
+          } else {
+            speciesRows = [{ sp: 'rat', noael: 30 }, { sp: 'monkey', noael: 15 }];
+            document.getElementById('n-mab-mode').checked = false;
+            document.getElementById('n-sf').value = 10;
+          }
+          renderSpeciesInputs();
+          calcNoael();
+        });
+      });
+      document.getElementById('btn-copy-noael').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastNoaelSentence, 'MRSD 推算依据已复制 ✓');
+      });
+
+      // ==================== Tab 2: ICH S9 ====================
+      let lastS9Mg = 20;
+      function calcS9() {
+        const rule = document.getElementById('s9-rule').value;
+        const km = parseFloat(document.getElementById('s9-sp').value);
+        const spName = document.getElementById('s9-sp').selectedOptions[0].textContent.split(' ')[0];
+        const dose = parseFloat(document.getElementById('s9-dose').value);
+        const bw = parseFloat(document.getElementById('s9-bw').value) || 60;
+        const bsa = parseFloat(document.getElementById('s9-bsa').value) || 1.62;
+        const isMab = document.getElementById('s9-mab').checked;
+
+        document.getElementById('s9-dose-lbl').textContent = rule === 'std10' ? '啮齿类 STD₁₀ 剂量 (mg/kg)' : '非啮齿类 HNSTD 剂量 (mg/kg)';
+        if (!(dose > 0)) return;
+
+        const divisor = rule === 'std10' ? 10 : 6;
+        let fihMgM2, fihMgKg, fihTotalMg;
+        if (isMab && rule === 'hnstd') {
+          fihMgKg = dose / divisor;
+          fihTotalMg = fihMgKg * bw;
+          fihMgM2 = fihTotalMg / bsa;
+        } else {
+          const animalMgM2 = dose * km;
+          fihMgM2 = animalMgM2 / divisor;
+          fihTotalMg = fihMgM2 * bsa;
+          fihMgKg = fihTotalMg / bw;
+        }
+        lastS9Mg = fihTotalMg;
+
+        document.getElementById('s9-out-mg').textContent = fmtDoseMass(fihTotalMg);
+        document.getElementById('s9-out-mgkg').textContent = fmtSmart(fihMgKg);
+        document.getElementById('s9-out-mgm2').textContent = fmtSmart(fihMgM2);
+
+        document.getElementById('s9-note').textContent = rule === 'std10'
+          ? `ICH S9 规则：啮齿类 STD₁₀（${dose} mg/kg × Kₘ ${km} = ${(dose * km).toFixed(1)} mg/m²）的 1/10 为 ${fmtSmart(fihMgM2)} mg/m²；同时须确认非啮齿类动物在同等体表面积剂量下未出现严重不可逆毒性。`
+          : `ICH S9 规则：当非啮齿类动物更敏感或针对生物药/ADC 时，取 ${spName} HNSTD（${dose} mg/kg）的 1/6 作为晚期肿瘤患者 FIH 起始剂量参考。`;
+
+        document.getElementById('s9-sentence').textContent =
+          `依据 ICH S9 抗肿瘤药物非临床评价指导原则，基于${spName} ${rule === 'std10' ? 'STD₁₀' : 'HNSTD'} = ${dose} mg/kg，` +
+          `取其 1/${divisor} 推算晚期肿瘤患者首次人体起始剂量约为 ${fmtSmart(fihMgM2)} mg/m²（折合 ${fmtSmart(fihMgKg)} mg/kg，或固定剂量 ${fmtDoseMass(fihTotalMg)}，按成人 ${bw} kg / ${bsa} m² 计）。`;
+      }
+
+      ['s9-rule', 's9-sp', 's9-dose', 's9-bw', 's9-bsa', 's9-mab'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcS9);
+        document.getElementById(id).addEventListener('change', calcS9);
+      });
+      document.querySelectorAll('.s9-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('s9-rule').value = btn.dataset.rule;
+          document.getElementById('s9-sp').value = btn.dataset.sp;
+          document.getElementById('s9-dose').value = btn.dataset.dose;
+          document.getElementById('s9-mab').checked = btn.dataset.rule === 'hnstd';
+          calcS9();
+        });
+      });
+
+      // ==================== Tab 3: MABEL 受体占有率法 ====================
+      let lastMabelUg = 100;
+      function mabelForRO(kdNm, roPct, mw, vdMlKg, fuFrac, bw) {
+        const ro = roPct / 100;
+        const cFreeNm = kdNm * (ro / (1 - ro));
+        const cTotalNm = cFreeNm / fuFrac;
+        // nM * (g/mol) = ng/L = 1e-3 ng/mL = 1e-6 μg/mL
+        const cUgMl = (cTotalNm * mw) * 1e-6;
+        // Dose (μg/kg) = C (μg/mL) * Vd (mL/kg)
+        const doseUgKg = cUgMl * vdMlKg;
+        const totalUg = doseUgKg * bw;
+        return { cTotalNm, cUgMl, doseUgKg, totalUg };
+      }
+
+      function calcMabel() {
+        const kd = parseFloat(document.getElementById('mb-kd').value);
+        const ro = parseFloat(document.getElementById('mb-ro').value);
+        const mw = parseFloat(document.getElementById('mb-mw').value);
+        const vd = parseFloat(document.getElementById('mb-vd').value);
+        const fu = Math.max(0.001, (parseFloat(document.getElementById('mb-fu').value) || 100) / 100);
+        const bw = parseFloat(document.getElementById('mb-bw').value) || 60;
+        if (!(kd > 0 && ro > 0 && ro < 100 && mw > 0 && vd > 0)) return;
+
+        const res = mabelForRO(kd, ro, mw, vd, fu, bw);
+        lastMabelUg = res.totalUg;
+
+        document.getElementById('mb-total').textContent = fmtDoseMass(res.totalUg / 1000);
+        document.getElementById('mb-mgkg').textContent = `= ${res.doseUgKg >= 1000 ? fmtSmart(res.doseUgKg / 1000) + ' mg/kg' : fmtSmart(res.doseUgKg) + ' μg/kg'}`;
+        document.getElementById('mb-conc').textContent = res.cUgMl >= 1 ? `${fmtSmart(res.cUgMl)} μg/mL` : `${fmtSmart(res.cUgMl * 1000)} ng/mL`;
+        document.getElementById('mb-conc-nm').textContent = `= ${fmtSmart(res.cTotalNm)} nM（RO = ${ro}%）`;
+
+        const refROs = [5, 10, 20, 50];
+        document.getElementById('mb-tbody').innerHTML = refROs.map(r => {
+          const m = mabelForRO(kd, r, mw, vd, fu, bw);
+          const isCur = Math.abs(r - ro) < 0.5;
+          return `
+            <tr class="${isCur ? 'sensitive-row' : ''}">
+              <td class="mono">${r}%${r === 10 ? ' (保守推荐)' : ''}</td>
+              <td class="num">${fmtSmart(m.cTotalNm)}</td>
+              <td class="num">${m.cUgMl >= 1 ? fmtSmart(m.cUgMl) + ' μg/mL' : fmtSmart(m.cUgMl * 1000) + ' ng/mL'}</td>
+              <td class="num">${m.doseUgKg >= 1000 ? fmtSmart(m.doseUgKg / 1000) + ' mg/kg' : fmtSmart(m.doseUgKg) + ' μg/kg'}</td>
+              <td class="num">${fmtDoseMass(m.totalUg / 1000)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      ['mb-kd', 'mb-ro', 'mb-mw', 'mb-vd', 'mb-fu', 'mb-bw'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calcMabel);
+      });
+      document.querySelectorAll('.mabel-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('mb-kd').value = btn.dataset.kd;
+          document.getElementById('mb-ro').value = btn.dataset.ro;
+          document.getElementById('mb-mw').value = btn.dataset.mw;
+          document.getElementById('mb-vd').value = btn.dataset.vd;
+          document.getElementById('mb-fu').value = btn.dataset.fu;
+          calcMabel();
+        });
+      });
+
+      // ==================== 改良斐波那契爬坡表 ====================
+      const FIB_STEPS = [
+        { pct: '起始剂量', mult: 1.0 },
+        { pct: '+100%', mult: 2.0 },
+        { pct: '+67%', mult: 3.333 },
+        { pct: '+50%', mult: 5.0 },
+        { pct: '+40%', mult: 7.0 },
+        { pct: '+33%', mult: 9.333 },
+        { pct: '+33%', mult: 12.444 },
+        { pct: '+33%', mult: 16.593 }
+      ];
+      let lastFibMd = '';
+
+      function calcFib() {
+        const start = parseFloat(document.getElementById('fib-start').value);
+        const unit = document.getElementById('fib-unit').value;
+        if (!(start > 0)) return;
+        const rows = FIB_STEPS.map((st, idx) => {
+          const raw = start * st.mult;
+          const rnd = clinicalRound(raw);
+          return { dl: `DL${idx + 1}`, pct: st.pct, raw, rnd, mult: st.mult };
+        });
+        document.getElementById('fib-tbody').innerHTML = rows.map(r => `
+          <tr>
+            <td><strong>${r.dl}</strong></td>
+            <td class="num">${r.pct}</td>
+            <td class="num">${fmtSmart(r.raw)} ${unit}</td>
+            <td class="num" style="font-weight:700;color:var(--accent);">${fmtSmart(r.rnd)} ${unit}</td>
+            <td class="num">${r.mult.toFixed(2)}×</td>
+          </tr>
+        `).join('');
+
+        lastFibMd = `| 剂量组 | 增幅 | 理论剂量 (${unit}) | 临床取整建议 (${unit}) |\n| :--- | ---: | ---: | ---: |\n` +
+          rows.map(r => `| ${r.dl} | ${r.pct} | ${fmtSmart(r.raw)} | ${fmtSmart(r.rnd)} |`).join('\n');
+      }
+
+      document.getElementById('fib-start').addEventListener('input', calcFib);
+      document.getElementById('fib-unit').addEventListener('change', calcFib);
+      document.getElementById('btn-copy-fib').addEventListener('click', () => {
+        window.PharmaDesk.copyText(lastFibMd, '改良斐波那契 Markdown 梯度表已复制 ✓');
+      });
+
+      function sendToFib(mgVal) {
+        if (mgVal >= 1) {
+          document.getElementById('fib-start').value = Number(mgVal.toPrecision(3));
+          document.getElementById('fib-unit').value = 'mg';
+        } else {
+          document.getElementById('fib-start').value = Number((mgVal * 1000).toPrecision(3));
+          document.getElementById('fib-unit').value = 'μg';
+        }
+        calcFib();
+        document.getElementById('fib-tbody').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.PharmaDesk.showToast('已将起始剂量带入爬坡梯度表 ✓');
+      }
+
+      document.getElementById('btn-fib-noael').addEventListener('click', () => sendToFib(lastNoaelMg));
+      document.getElementById('btn-fib-s9').addEventListener('click', () => sendToFib(lastS9Mg));
+      document.getElementById('btn-fib-mabel').addEventListener('click', () => sendToFib(lastMabelUg / 1000));
+
+      renderSpeciesInputs();
+      calcNoael();
+      calcS9();
+      calcMabel();
+      document.getElementById('fib-start').value = Number(lastNoaelMg.toPrecision(3));
+      calcFib();
+    })();
+  </script>
+</body>
+</html>

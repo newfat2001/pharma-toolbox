@@ -5,7 +5,7 @@
 - 在线访问（开启 GitHub Pages 后）：https://newfat2001.github.io/pharma-toolbox/
 - 全站支持 **浅色 / 深色主题**、`Cmd/Ctrl + K` 全局快捷搜索跳转、以及跨工具 URL 参数联动（如 `DNA 翻译 → 多肽工作台 → 浓度配液`、`结构式/分子量 → 浓度配液`）。
 
-## 已集成工具一览（共 20 个）
+## 已集成工具一览（共 21 个）
 
 ### 药学化学
 - **结构式绘制 & 分子量**（`tools/molecule.html`）：在线画板 + SMILES 互转 + PubChem 名称查询 + SVG/PNG 高清导出 + Lipinski 五规则 + 100% 离线分子式计算
@@ -19,7 +19,8 @@
 - **ADC 偶联药 & DAR 计算**（`tools/adc.html`）：ADC 总分子量、载药占比与游离毒素暴露折算 + 紫外双波长吸光度法反算实验 DAR
 
 ### 临床与行业
-- **各期临床样本量计算**（`tools/sample-size.html`）：I 期 3+3 爬坡、II 期单臂 Simon 两阶段精确设计（Optimal / Minimax）、III 期两臂率/均值/生存（Schoenfeld HR）
+- **I 期首次给药剂量推算 (FIH)**（`tools/fih-dose.html`）：FDA NOAEL/HED 多动物种属法、ICH S9 抗肿瘤 STD10/HNSTD 法、高风险生物药 MABEL 受体占有率法 + 改良斐波那契爬坡梯度表
+- **各期临床样本量计算**（`tools/sample-size.html`）：I 期（3+3 / BOIN / SAD·MAD）、II 期（Simon 两阶段 / A'Hern 单阶段 / IIb 多臂剂量探索）、III 期（PFS·OS 生存 / 率 / 均值 + OBF 期中分析）及 2×2 交叉 BE 生物等效性样本量
 - **临床统计 & 疗效速算**（`tools/clinical.html`）：RR / OR（95% CI）、ARR / RRR、NNT / NNH、精确 Fisher 检验与卡方检验
 - **BD 交易 & 管线 rNPV 估值**（`tools/bd-rnpv.html`）：rNPV 快速测算与 `WACC × 峰值` 敏感性矩阵 + BD 首付款/里程碑规范文案
 - **ICH 指导原则速查**（`tools/ich.html`）：46 条 Q/S/E/M 高频指导原则，直达 ICH 英文官网与 CDE 中文官方专栏

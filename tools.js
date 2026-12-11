@@ -88,6 +88,18 @@ window.PHARMA_TOOLS = [
     badge: '含双波长 DAR'
   },
   {
+    id: 'fih-dose',
+    name: 'I 期首次给药剂量推算 (FIH)',
+    enName: 'FIH Starting Dose',
+    category: 'industry',
+    categoryLabel: '临床与行业',
+    icon: '💉',
+    path: 'tools/fih-dose.html',
+    desc: '覆盖 FDA NOAEL/HED 法（多动物种属自动取最敏感）、ICH S9 肿瘤药 STD10/HNSTD 法、高风险生物药 MABEL 受体占有率法，并附改良斐波那契爬坡梯度表。',
+    keywords: ['fih', 'mrsd', 'noael', 'hed', 'std10', 'hnstd', 'mabel', 'ro', '首次给药', '起始剂量', '一期', 'ich s9', '爬坡', '斐波那契', 'ind'],
+    badge: 'NOAEL / S9 / MABEL'
+  },
+  {
     id: 'sample-size',
     name: '各期临床样本量计算',
     enName: 'Trial Sample Size',
@@ -95,9 +107,9 @@ window.PHARMA_TOOLS = [
     categoryLabel: '临床与行业',
     icon: '📊',
     path: 'tools/sample-size.html',
-    desc: '覆盖 I 期 3+3 爬坡规模、II 期单臂 Simon 两阶段精确设计（Optimal / Minimax）、III 期两臂率对比、均值对比与生存分析（Schoenfeld HR）样本量。',
-    keywords: ['样本量', '临床', '一期', '二期', '三期', '3+3', 'simon', '两阶段', 'optimal', 'minimax', 'schoenfeld', 'hr', 'pfs', 'os', 'power', '非劣效', '优效', 'sample size'],
-    badge: 'I / II / III 期全覆盖'
+    desc: '覆盖 I 期（3+3 / BOIN / SAD·MAD）、II 期（Simon 两阶段 / 单阶段精确 / 多臂剂量探索）、III 期（PFS·OS 生存 / 率 / 均值 / 期中分析）及 2×2 交叉 BE 样本量。',
+    keywords: ['样本量', '临床', '一期', '二期', '三期', '3+3', 'boin', 'sad', 'mad', 'simon', '两阶段', 'optimal', 'minimax', 'schoenfeld', 'hr', 'pfs', 'os', 'power', '非劣效', '优效', 'be', '生物等效', 'sample size'],
+    badge: 'I/II/III 期 + BOIN + BE'
   },
   {
     id: 'clinical',
