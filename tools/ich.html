@@ -101,12 +101,19 @@
 
     <!-- 官网直达总入口 -->
     <div class="portal-grid">
-      <a class="portal-card" href="https://www.cde.org.cn/ichWeb/guideIch" target="_blank" rel="noopener noreferrer">
+      <a class="portal-card" href="https://www.cde.org.cn/ichWeb/guideIch/toGuideIch/0/1" target="_blank" rel="noopener noreferrer">
         <div>
-          <div class="portal-title">🇨🇳 CDE · ICH 指导原则专栏</div>
-          <div class="portal-sub">中文翻译稿、实施公告汇总</div>
+          <div class="portal-title">🇨🇳 CDE · ICH 指导原则总览</div>
+          <div class="portal-sub">中文翻译稿、Q/S/E/M 分类</div>
         </div>
         <span class="badge badge-accent">中文官网 ↗</span>
+      </a>
+      <a class="portal-card" href="https://www.cde.org.cn/ichWeb/guideIch/toGuideIch/5/1" target="_blank" rel="noopener noreferrer">
+        <div>
+          <div class="portal-title">🇨🇳 CDE · ICH 实施公告汇总</div>
+          <div class="portal-sub">国家药监局落地实施进度表</div>
+        </div>
+        <span class="badge badge-accent">公告汇总 ↗</span>
       </a>
       <a class="portal-card" href="https://www.ich.org/page/quality-guidelines" target="_blank" rel="noopener noreferrer">
         <div>
@@ -178,7 +185,12 @@
         E: 'https://www.ich.org/page/efficacy-guidelines',
         M: 'https://www.ich.org/page/multidisciplinary-guidelines'
       };
-      const CDE_ICH_URL = 'https://www.cde.org.cn/ichWeb/guideIch';
+      const CDE_CAT_URL = {
+        Q: 'https://www.cde.org.cn/ichWeb/guideIch/toGuideIch/1/1',
+        S: 'https://www.cde.org.cn/ichWeb/guideIch/toGuideIch/2/1',
+        E: 'https://www.cde.org.cn/ichWeb/guideIch/toGuideIch/3/1',
+        M: 'https://www.cde.org.cn/ichWeb/guideIch/toGuideIch/4/1'
+      };
 
       const CAT_BADGE = {
         Q: 'badge-blue',
@@ -266,6 +278,7 @@
         tbody.innerHTML = list.map(g => {
           const ichSearchUrl = `https://www.ich.org/search?search_api_fulltext=${encodeURIComponent(g.code.split(' ')[0])}`;
           const ichCatUrl = ICH_CAT_URL[g.cat];
+          const cdeCatUrl = CDE_CAT_URL[g.cat] || 'https://www.cde.org.cn/ichWeb/guideIch/toGuideIch/0/1';
           return `
             <tr>
               <td class="mono" style="font-weight:800;color:var(--accent);">${g.code}</td>
@@ -277,7 +290,7 @@
               </td>
               <td>
                 <div class="link-group">
-                  <a class="ext-link cde" href="${CDE_ICH_URL}" target="_blank" rel="noopener noreferrer" title="打开国家药监局 CDE ICH 中文指导原则专栏">🇨🇳 CDE 中文 ↗</a>
+                  <a class="ext-link cde" href="${cdeCatUrl}" target="_blank" rel="noopener noreferrer" title="打开国家药监局 CDE ${g.cat} 类 ICH 中文指导原则">🇨🇳 CDE ${g.cat}类中文 ↗</a>
                   <a class="ext-link" href="${ichCatUrl}" target="_blank" rel="noopener noreferrer" title="打开 ICH 官网该分类目录">🌐 ICH 目录 ↗</a>
                   <a class="ext-link" href="${ichSearchUrl}" target="_blank" rel="noopener noreferrer" title="在 ICH 官网精确检索 ${g.code}">🔍 ICH 搜原文 ↗</a>
                 </div>
